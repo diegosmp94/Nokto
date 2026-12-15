@@ -97,3 +97,13 @@ Les mots de passe utilisent scrypt, les sessions et jetons sont stockés sous fo
 La vérification des professionnels est manuelle. L’application ne contrôle pas automatiquement les qualifications ou assurances des métiers réglementés. La validation juridique des textes, les procédures de litige et de remboursement, les obligations de facturation et une revue de sécurité restent nécessaires avant ouverture au public.
 
 Cette application est autonome. Elle ne modifie pas automatiquement le site déjà hébergé sur nokto.pro.
+
+## Aperçu GitHub Pages
+
+Le workflow `.github/workflows/pages.yml` construit un aperçu statique avec des profils fictifs. Il publie uniquement les fichiers de `dist/`. Il ne contient aucun compte réel et n’envoie aucune demande ni aucun paiement.
+
+Dans **Settings → Pages → Build and deployment → Source**, choisir **GitHub Actions**. Puis lancer **Actions → Publier l’aperçu NOKTO → Run workflow** sur `main` si le premier lancement a précédé l’activation de Pages. GitHub fournit l’adresse dans le résultat du déploiement.
+
+GitHub Pages pour un dépôt privé dépend de l’offre GitHub. Vérifier la visibilité du site dans les paramètres avant publication. Le serveur Node.js, SQLite, les comptes et les paiements de la version complète nécessitent un hébergement serveur distinct.
+
+Pour construire localement l’aperçu, utiliser `node scripts/build-preview.mjs`, puis servir le répertoire `dist/` avec un serveur HTTP.
