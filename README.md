@@ -56,7 +56,18 @@ Voir `docs/validation-juridique.md` pour la liste de vérification. La validatio
 
 ## Administration
 
-Exécuter ces commandes uniquement sur le serveur autorisé, avec accès à la base privée.
+La console se trouve à `/admin.html`. Elle propose un tableau de bord, les profils professionnels, les membres, les demandes publiques, les signalements, les avis, l’assistance, les paiements et le journal des décisions. Les actions de modération demandent un motif. Les paiements sont consultables dans la console. Les remboursements et contestations se traitent dans Stripe.
+
+Créer et vérifier d’abord le compte du responsable sur le site. Sur le serveur autorisé, avec accès à la base privée, attribuer ou retirer le droit administrateur.
+
+~~~sh
+npm run admin-access -- grant responsable@example.org
+npm run admin-access -- revoke responsable@example.org
+~~~
+
+Utiliser le même `REQUEST_DB` que le serveur si le chemin de la base a été personnalisé. Le responsable se connecte ensuite à la console et confirme son mot de passe. Le déverrouillage expire après 30 minutes. Le verrouillage et le retrait des droits révoquent les sessions élevées.
+
+Les commandes historiques suivantes restent disponibles pour l’exploitation locale. Les décisions prises avec ces commandes ne sont pas inscrites au journal de la console.
 
 ~~~sh
 npm run admin -- pending
@@ -100,10 +111,10 @@ Cette application est autonome. Elle ne modifie pas automatiquement le site déj
 
 ## Aperçu GitHub Pages
 
-Le workflow `.github/workflows/pages.yml` construit un aperçu statique avec des profils fictifs. Il publie uniquement les fichiers de `dist/`. Il ne contient aucun compte réel et n’envoie aucune demande ni aucun paiement.
+Le workflow `.github/workflows/pages.yml` construit un aperçu statique avec des profils fictifs. La console de démonstration est accessible depuis l’accueil ou `/admin.html`. Les décisions simulées et les demandes de démonstration sont conservées en mémoire pendant la visite. Il ne contient aucun compte réel et n’envoie aucune demande ni aucun paiement.
 
 Dans **Settings → Pages → Build and deployment → Source**, choisir **GitHub Actions**. Puis lancer **Actions → Publier l’aperçu NOKTO → Run workflow** sur `main` si le premier lancement a précédé l’activation de Pages. GitHub fournit l’adresse dans le résultat du déploiement.
 
 GitHub Pages pour un dépôt privé dépend de l’offre GitHub. Vérifier la visibilité du site dans les paramètres avant publication. Le serveur Node.js, SQLite, les comptes et les paiements de la version complète nécessitent un hébergement serveur distinct.
 
-Pour construire localement l’aperçu, utiliser `node scripts/build-preview.mjs`, puis servir le répertoire `dist/` avec un serveur HTTP.
+Pour construire localement l’aperçu, utiliser `node scripts/sync-preview-admin.mjs && node scripts/build-preview.mjs`, puis servir le répertoire `dist/` avec un serveur HTTP. Après modification de `public/admin.html`, régénérer et enregistrer `preview/admin.html` avec le premier script.

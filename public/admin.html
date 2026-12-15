@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr" data-mode="live">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Administration — NOKTO</title>
+  <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./admin.css">
+  <script src="./admin.js" defer></script>
+</head>
+<body>
+  <div id="demo-notice" class="demo-notice" hidden>Aperçu administration · Données fictives · Actions simulées</div>
+  <section id="gate" class="gate">
+    <div class="gate-card">
+      <a class="brand" href="./"><img src="./assets/mark.svg" alt="" width="38" height="38"> NOKTO</a>
+      <p class="eyebrow">Espace sécurisé</p>
+      <h1 id="gate-title">Administration</h1>
+      <p id="gate-description">Connectez-vous avec un compte administrateur autorisé.</p>
+      <form id="gate-form">
+        <label id="email-label">Adresse e-mail<input id="email" type="email" autocomplete="username"></label>
+        <label id="password-label">Mot de passe<input id="password" type="password" autocomplete="current-password"></label>
+        <button class="primary" id="gate-submit" type="submit">Continuer</button>
+      </form>
+      <p id="gate-error" class="error" role="status"></p>
+      <a class="back-link" href="./">Retour à NOKTO</a>
+    </div>
+  </section>
+  <div id="workspace" class="workspace" hidden>
+    <aside id="sidebar" class="sidebar">
+      <a class="brand" href="./"><img src="./assets/mark.svg" alt="" width="38" height="38"> NOKTO</a>
+      <div class="workspace-label">Console d’administration</div>
+      <nav id="admin-nav" aria-label="Navigation administration"></nav>
+      <div class="sidebar-footer"><span class="avatar">A</span><div><strong>Administration</strong><small>Accès sécurisé</small></div></div>
+    </aside>
+    <div class="main-area">
+      <header class="topbar">
+        <button id="nav-toggle" class="icon-button mobile-toggle" aria-label="Ouvrir la navigation" aria-expanded="false">☰</button>
+        <div class="breadcrumb"><span>NOKTO</span><span aria-hidden="true">/</span><strong id="crumb">Vue générale</strong></div>
+        <div class="top-actions"><a class="outline" href="./">Voir le site</a><button id="lock" class="outline">Verrouiller</button></div>
+      </header>
+      <main id="main-content" class="main-content" tabindex="-1">
+        <div id="page-heading" class="page-heading"><div><p class="eyebrow" id="section-label">Pilotage</p><h1 id="page-title">Vue générale</h1><p id="page-description"></p></div><button id="refresh" class="outline">Actualiser</button></div>
+        <div id="page-content" aria-live="polite"></div>
+      </main>
+    </div>
+  </div>
+  <dialog id="action-dialog">
+    <div class="dialog-head"><h2 id="action-title">Confirmer l’action</h2><button id="dialog-close" class="icon-button" aria-label="Fermer">×</button></div>
+    <p id="action-description"></p>
+    <form id="action-form"><label>Motif enregistré dans le journal<textarea id="reason" minlength="5" maxlength="500" required rows="4" placeholder="Indiquez le motif de cette décision"></textarea></label>
+      <div class="dialog-actions"><button type="button" class="outline" id="action-cancel">Annuler</button><button type="submit" class="primary">Confirmer</button></div>
+    </form>
+    <p id="action-error" class="error" role="status"></p>
+  </dialog>
+  <dialog id="details-dialog">
+    <div class="dialog-head"><h2 id="details-title">Détails</h2><button id="details-close" class="icon-button" aria-label="Fermer">×</button></div>
+    <dl id="details-content" class="details-list"></dl>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

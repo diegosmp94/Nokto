@@ -111,6 +111,7 @@ function identityFields(member = {}) {
 }
 function updateAccount() {
   $('#account-button').textContent = me ? 'Mon espace' : 'Se connecter';
+  $('#admin-link').hidden = !me?.isAdmin || !me?.verified;
   $('#dashboard').hidden = !me?.verified || me.termsAccepted === false;
   $('#verification-banner').hidden = !me || (me.verified && me.termsAccepted !== false);
   const terms = Boolean(me?.verified && me.termsAccepted === false);
@@ -399,6 +400,9 @@ async function dashboard(scroll = true) {
   try {
     const data = await api('/dashboard');
     $('#dashboard-status').textContent = '';
+    $('#count-jobs').textContent = data.jobs.length;
+    $('#count-incoming').textContent = data.incoming.length;
+    $('#count-offers').textContent = data.offers.length;
     $('#my-jobs').replaceChildren(...(data.jobs.length ? data.jobs.map(myJobCard) : [el('p', {}, 'Vous n’avez pas encore publié de demande.')]));
     $('#incoming-jobs').replaceChildren(...(data.incoming.length ? data.incoming.map(j =>
       el('article', { class:'job-card' }, el('span', { class:'tag' }, labels[j.status]), el('h3', {}, j.title),
@@ -408,6 +412,25 @@ async function dashboard(scroll = true) {
     $('#dashboard').hidden = false;
     if (scroll) $('#dashboard').scrollIntoView({ behavior:'smooth' });
   } catch (error) { $('#dashboard-status').textContent = error.message; }
+}
+function selectMemberTab(key, focus = false) {
+  for (const tab of document.querySelectorAll('.member-tabs [role="tab"]')) {
+    const active = tab.dataset.panel === key;
+    tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1;
+    $('#panel-' + tab.dataset.panel).hidden = !active;
+    if (active && focus) tab.focus();
+  }
+}
+for (const tab of document.querySelectorAll('.member-tabs [role="tab"]')) {
+  tab.addEventListener('click', () => selectMemberTab(tab.dataset.panel));
+  tab.addEventListener('keydown', event => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const tabs = [...document.querySelectorAll('.member-tabs [role="tab"]')], index = tabs.indexOf(tab);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+      (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    selectMemberTab(tabs[next].dataset.panel, true);
+  });
 }
 async function thread(offerId) {
   try {

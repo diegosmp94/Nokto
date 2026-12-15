@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { createMailer } from './mail.mjs';
 import { createPayments } from './payments.mjs';
+import { createAdminApi } from './admin-api.mjs';
 
 const scrypt = promisify(scryptCallback);
 export const categories = [
@@ -150,11 +151,12 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   const root = resolve(publicDir);
   const termsHash = business ? digest([business.terms, business.professionalTerms, business.platformRole].join('\\n')) : '';
-  const eligible = "(m.kind='professionnel' AND (?=0 OR m.professional_status='approved') OR m.kind='particulier' AND ?=1)";
+  const eligible = "(m.suspended_at IS NULL AND (m.kind='professionnel' AND (?=0 OR m.professional_status='approved') OR m.kind='particulier' AND ?=1))";
   function notify(memberId, body) {
     run('INSERT INTO notifications VALUES (?,?,?,?,NULL)', id(), memberId, body, now());
   }
   const payments = createPayments({ db, origin:origin || 'http://127.0.0.1:3000', notify, ...paymentOptions });
+  const admin = createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle });
   const limits = new Map();
   function throttle(req, key, max) {
     const t = Date.now(), bucketKey = (req.socket.remoteAddress || 'unknown') + ':' + key;
@@ -168,7 +170,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
     if (!cookie) return null;
     const token = cookie.slice('nokto_session='.length);
     if (!/^[a-f0-9]{64}$/.test(token)) return null;
-    return one('SELECT m.* FROM sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires>?', digest(token), Date.now()) || null;
+    return one('SELECT m.* FROM sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires>? AND m.suspended_at IS NULL', digest(token), Date.now()) || null;
   }
   function requireMember(req) {
     const m = member(req);
@@ -185,7 +187,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
   }
   function publicMember(m) { return { id:m.id, name:m.name, city:m.city, trades:JSON.parse(m.trades),
     verified:Boolean(m.verified_at), kind:m.kind, businessName:m.business_name, businessAddress:m.business_address,
-    siret:m.siret, professionalStatus:m.professional_status, termsAccepted:!business || m.terms_hash === termsHash }; }
+    siret:m.siret, professionalStatus:m.professional_status, termsAccepted:!business || m.terms_hash === termsHash, isAdmin:admin.isAdmin(m.id) }; }
   async function issueToken(m, purpose, reqOrigin) {
     const lifetime = purpose === 'verify' ? 86400000 : 3600000;
     const previous = one('SELECT expires FROM account_tokens WHERE member_id=? AND purpose=?', m.id, purpose);
@@ -222,6 +224,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           throttle(req, 'mutation', 120);
           if (['/api/login','/api/register','/api/forgot','/api/verify','/api/reset','/api/resend-verification'].includes(path)) throttle(req, 'auth', 20);
         }
+        if (path.startsWith('/api/admin/')) return send(200, await admin.handle(req, res, url));
         if (req.method === 'GET' && path === '/api/legal') return send(200, { configured: Boolean(business), ...(business || {}) });
         if (req.method === 'GET' && path === '/api/categories') return send(200, categories);
         if (req.method === 'GET' && path === '/api/settings') return send(200, { allowIndividuals, requireApproval, paymentsEnabled:payments.enabled, commissionPercent:10 });
@@ -313,6 +316,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           const m = one('SELECT * FROM members WHERE email=?', email);
           const hash = m?.password || ('00000000000000000000000000000000:' + '0'.repeat(128));
           if (!await checkPassword(input.password, hash) || !m) throw fail(401, 'Identifiants incorrects.');
+          if (m.suspended_at) throw fail(403, 'Ce compte est suspendu. Contactez l’assistance.');
           session(res, m.id);
           return send(200, { member: { ...publicMember(m), email: m.email } });
         }
@@ -362,6 +366,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
             else {
               run('UPDATE members SET password=? WHERE id=?', hashed, record.member_id);
               run('DELETE FROM sessions WHERE member_id=?', record.member_id);
+              admin.revoke(record.member_id);
               run('DELETE FROM account_tokens WHERE member_id=?', record.member_id);
             }
             db.exec('COMMIT');
@@ -369,6 +374,8 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           return send(200, { ok:true });
         }
         if (req.method === 'POST' && path === '/api/logout') {
+          const current = member(req);
+          if (current) admin.revoke(current.id);
           const cookie = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith('nokto_session='));
           if (cookie) run('DELETE FROM sessions WHERE token_hash=?', digest(cookie.slice('nokto_session='.length)));
           res.setHeader('Set-Cookie', 'nokto_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' + (production ? '; Secure' : ''));
@@ -465,7 +472,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
             const reason = text(input.reason, 500);
             if (reason.length < 10) throw fail(400, 'Précisez le motif du signalement.');
             if (one('SELECT id FROM reports WHERE job_id=? AND member_id=?', j.id, m.id)) throw fail(409, 'Signalement déjà enregistré.');
-            run('INSERT INTO reports VALUES (?,?,?,?,?)', id(), j.id, m.id, reason, now());
+            run('INSERT INTO reports (id,job_id,member_id,reason,created_at) VALUES (?,?,?,?,?)', id(), j.id, m.id, reason, now());
             return send(201, { ok:true });
           }
           if (j.owner_id !== m.id) throw fail(403, 'Action réservée à l’auteur.');

@@ -69,8 +69,46 @@ $('#menu').addEventListener('click',() => {
 $('#nav').addEventListener('click',e => {
   if (e.target.closest('a,button')) { $('#menu').setAttribute('aria-expanded','false'); $('#nav').classList.remove('open'); }
 });
-const publish = () => dialog('Publier une demande',node('p','Sur le site complet, connectez-vous pour décrire votre besoin, choisir une ville et recevoir des devis.','demo-note'),button('Voir les prestataires',() => { $('#dialog').close(); search('',''); }));
+const demoJobs = [{title:'Installer une cuisine',category:'Installation de cuisine',city:'Créteil'}];
+const demoOffers = [{title:'Pose du plan de travail',provider:'Atelier Démo Cuisine',price:320}];
+function memberDemo(tab = 'requests') {
+  const tabs=node('div','','member-tabs'), content=node('div','','demo-member-content');
+  for (const [key,label] of [['requests','Mes demandes'],['incoming','Demandes reçues'],['offers','Devis et échanges']]) {
+    const b=button(label,() => memberDemo(key)); b.setAttribute('aria-selected',String(key === tab)); tabs.append(b);
+  }
+  if (tab === 'requests') {
+    for (const job of demoJobs) {
+      const card=node('article','','job-card'); card.append(node('h3',job.title),node('p',job.category + ' · ' + job.city),node('span','Ouverte','tag')); content.append(card);
+    }
+    content.append(button('Ajouter une demande',publish));
+  } else if (tab === 'incoming') {
+    content.append(node('p','Aucune demande privée reçue dans cette démonstration.','demo-note'),
+      button('Voir les demandes',() => { $('#dialog').close(); $('#demandes').scrollIntoView(); }));
+  } else {
+    for (const offer of demoOffers) {
+      const card=node('article','','job-card'); card.append(node('h3',offer.title),node('p',offer.provider),node('strong',offer.price + ' €'),
+        button('Simuler un échange',() => dialog('Échange de démonstration',node('p','Message fictif · Bonjour, je suis disponible pour cette intervention.'),button('Retour aux devis',() => memberDemo('offers')))));
+      content.append(card);
+    }
+  }
+  dialog('Espace membre · démo',node('p','Données fictives, conservées uniquement pendant cette visite.','demo-note'),tabs,content,
+    button('Fermer',() => $('#dialog').close()));
+}
+function publish() {
+  const form=node('form','','demo-form'), title=node('input'), trade=node('select'), city=node('input');
+  title.required=true; title.maxLength=100; title.placeholder='Ex. Réparer un robinet';
+  city.required=true; city.maxLength=80; city.placeholder='Ex. Créteil';
+  for (const cat of categories) { const opt=node('option',cat); opt.value=cat; trade.append(opt); }
+  for (const [label,control] of [['Titre',title],['Métier',trade],['Ville',city]]) {
+    const l=node('label',label); l.append(control); form.append(l);
+  }
+  const submit=node('button','Ajouter à la démo','button'); submit.type='submit'; form.append(submit);
+  form.addEventListener('submit',e => {
+    e.preventDefault(); demoJobs.unshift({title:title.value.trim(),category:trade.value,city:city.value.trim()}); memberDemo();
+  });
+  dialog('Publier une demande · démo',node('p','Cette demande reste dans la démonstration.','demo-note'),form);
+}
 $('#publish').addEventListener('click',publish); $('#hero-publish').addEventListener('click',publish);
-$('#demo-account').addEventListener('click',() => dialog('Espace membre',node('p','Cet aperçu présente les parcours. La connexion et les comptes nécessitent le serveur NOKTO.','demo-note'),button('Fermer',() => $('#dialog').close())));
+$('#demo-account').addEventListener('click',() => memberDemo());
 $('#sample-job').addEventListener('click',() => dialog('Installer une cuisine à Créteil',node('p','Projet fictif · Installation de cuisine'),node('p','Le client souhaite remplacer les meubles et installer un nouveau plan de travail.'),button('Voir les prestataires',() => { $('#dialog').close(); search('Installation de cuisine','Créteil'); })));
 render();

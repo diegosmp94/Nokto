@@ -100,13 +100,23 @@
     </section>
     <section id="dashboard" class="section listings" hidden><div class="wrap">
       <div class="section-heading"><div><p class="eyebrow">Espace membre</p><h2>Mon tableau de bord</h2></div>
-      <div class="actions"><button id="profile-button" class="button secondary small">Modifier mon profil</button><button id="logout" class="button secondary small">Déconnexion</button></div></div>
+      <div class="actions"><a id="admin-link" class="button small" href="/admin.html" hidden>Administration</a><button id="profile-button" class="button secondary small">Modifier mon profil</button><button id="logout" class="button secondary small">Déconnexion</button></div></div>
+      <div class="member-stats" aria-label="Résumé de mon activité">
+        <div><strong id="count-jobs">0</strong><span>Mes demandes</span></div>
+        <div><strong id="count-incoming">0</strong><span>Demandes reçues</span></div>
+        <div><strong id="count-offers">0</strong><span>Devis et échanges</span></div>
+      </div>
       <button id="notifications-button" class="button secondary small">Notifications</button>
       <button id="payment-account-button" class="button secondary small">Mon compte de paiement</button>
       <p id="dashboard-status" role="status"></p>
-      <h3>Mes demandes</h3><div id="my-jobs" class="job-grid"></div>
-      <h3 class="subheading">Demandes reçues directement</h3><div id="incoming-jobs" class="job-grid"></div>
-      <h3 class="subheading">Mes propositions et échanges</h3><div id="my-offers" class="job-grid"></div>
+      <div class="member-tabs" role="tablist" aria-label="Mon activité">
+        <button id="tab-jobs" role="tab" aria-selected="true" aria-controls="panel-jobs" data-panel="jobs">Mes demandes</button>
+        <button id="tab-incoming" role="tab" aria-selected="false" aria-controls="panel-incoming" data-panel="incoming" tabindex="-1">Demandes reçues</button>
+        <button id="tab-offers" role="tab" aria-selected="false" aria-controls="panel-offers" data-panel="offers" tabindex="-1">Devis et échanges</button>
+      </div>
+      <div id="panel-jobs" role="tabpanel" aria-labelledby="tab-jobs"><div id="my-jobs" class="job-grid"></div></div>
+      <div id="panel-incoming" role="tabpanel" aria-labelledby="tab-incoming" hidden><div id="incoming-jobs" class="job-grid"></div></div>
+      <div id="panel-offers" role="tabpanel" aria-labelledby="tab-offers" hidden><div id="my-offers" class="job-grid"></div></div>
     </div></section>
   </main>
   <footer class="footer"><div class="wrap footer-inner">

@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { execFile } from 'node:child_process';
+import { createApp } from '../server/app.mjs';
+
+const execute = promisify(execFile);
+const password = 'MotDePasseDeTest123!';
+test('console administrateur, contrôle des droits et journal', async () => {
+  const dir = await mkdtemp(join(tmpdir(),'nokto-admin-'));
+  const dbPath = join(dir,'test.sqlite'), mail = [];
+  const server = await createApp({dbPath,mailer:async m => mail.push(m)});
+  server.listen(0,'127.0.0.1'); await once(server,'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const call = async (path,{method='GET',body,cookie}={}) => {
+    const headers = {};
+    if (method !== 'GET') { headers.Origin=origin; headers['Content-Type']='application/json'; }
+    if (cookie) headers.Cookie=cookie;
+    const r = await fetch(origin + '/api' + path,{method,headers,body:body === undefined ? undefined : JSON.stringify(body)});
+    return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};
+  };
+  const post = (path,body,cookie) => call(path,{method:'POST',body,cookie});
+  async function register(name,extra={}) {
+    const r=await post('/register',{name,city:'Paris',email:name+'@example.org',password,trades:[],...extra});
+    assert.equal(r.status,201);
+    const token=mail.at(-1).body.match(/#verify=([a-f0-9]{64})/)[1];
+    assert.equal((await post('/verify',{token,password})).status,200);
+    return {id:r.data.member.id,cookie:r.cookie};
+  }
+  const access = (...args) => execute(process.execPath,['server/admin-access.mjs',...args],{env:{...process.env,REQUEST_DB:dbPath}});
+  try {
+    assert.equal((await fetch(origin + '/admin.html')).status,200);
+    const admin=await register('Admin');
+    const provider=await register('Artisan',{kind:'professionnel',businessName:'Atelier Test',businessAddress:'10 rue Test',siret:'12345678901234',trades:['Plomberie']});
+    const client=await register('Client');
+    assert.equal((await call('/admin/session',{cookie:admin.cookie})).data.eligible,false);
+    assert.equal((await post('/admin/elevate',{password},client.cookie)).status,403);
+    await access('grant','Admin@example.org');
+    assert.equal((await call('/admin/session',{cookie:admin.cookie})).data.eligible,true);
+    assert.equal((await call('/admin/overview',{cookie:admin.cookie})).status,403);
+    assert.equal((await post('/admin/elevate',{password:'incorrect'},admin.cookie)).status,401);
+    const elevated=await post('/admin/elevate',{password},admin.cookie);
+    assert.equal(elevated.status,200);
+    const cookie=admin.cookie + '; ' + elevated.cookie;
+    assert.equal((await call('/admin/session',{cookie})).data.elevated,true);
+    const overview=await call('/admin/overview',{cookie});
+    assert.equal(overview.status,200); assert.equal(overview.data.pendingProviders,1);
+    assert.equal(overview.data.series.length,14);
+    for (const section of ['providers','members','jobs','reports','reviews','tickets','payments','audit']) {
+      const r=await call('/admin/list?section='+section,{cookie});
+      assert.equal(r.status,200,section); assert.ok(Array.isArray(r.data.items));
+    }
+    const action = (action,targetId,reason='Vérification effectuée') => post('/admin/actions',{action,targetId,reason},cookie);
+    assert.equal((await action('approve-provider',provider.id,'non')).status,400);
+    assert.equal((await action('approve-provider',provider.id)).status,200);
+    assert.equal((await call('/admin/list?section=providers&status=approved&q=atelier',{cookie})).data.items.length,1);
+    assert.equal((await action('suspend-member',admin.id)).status,403);
+    assert.equal((await action('suspend-member',client.id)).status,200);
+    assert.equal((await call('/dashboard',{cookie:client.cookie})).status,401);
+    assert.equal((await post('/login',{email:'Client@example.org',password})).status,403);
+    assert.equal((await action('restore-member',client.id)).status,200);
+    const restored=await post('/login',{email:'Client@example.org',password});
+    assert.equal(restored.status,200);
+    const job=await post('/jobs',{category:'Plomberie',city:'Paris',title:'Changer un robinet',description:'Remplacer un robinet de cuisine.'},restored.cookie);
+    assert.equal(job.status,201);
+    assert.equal((await action('hide-job',job.data.id)).status,200);
+    assert.equal((await action('restore-job',job.data.id)).status,200);
+    assert.equal((await post('/support',{email:'client@example.org',category:'aide',body:'Question de test pour assistance.'})).status,201);
+    const ticket=(await call('/admin/list?section=tickets',{cookie})).data.items[0];
+    assert.equal((await action('close-ticket',ticket.id)).status,200);
+    const audit=(await call('/admin/list?section=audit',{cookie})).data.items;
+    assert.ok(audit.some(a => a.action === 'approve-provider' && a.reason === 'Vérification effectuée'));
+    assert.equal((await post('/admin/lock',{},cookie)).status,200);
+    assert.equal((await call('/admin/overview',{cookie})).status,403);
+    await access('revoke','Admin@example.org');
+    assert.equal((await call('/admin/session',{cookie:admin.cookie})).data.eligible,false);
+  } finally { await new Promise(resolve => server.close(resolve)); await rm(dir,{recursive:true,force:true}); }
+});

@@ -4,10 +4,12 @@ await rm(dist, { recursive:true, force:true });
 await mkdir(dist, { recursive:true });
 const html = await readFile(new URL('../preview/index.html', import.meta.url), 'utf8');
 await writeFile(new URL('index.html', dist), html.replaceAll('../public/', ''));
-for (const file of ['preview.css','preview.js']) {
+const admin = await readFile(new URL('../preview/admin.html', import.meta.url), 'utf8');
+await writeFile(new URL('admin.html', dist), admin.replaceAll('../public/', ''));
+for (const file of ['preview.css','preview.js','admin-demo.js']) {
   await copyFile(new URL('../preview/' + file, import.meta.url), new URL(file, dist));
 }
-for (const file of ['styles.css','design.css','category-icons.js']) {
+for (const file of ['styles.css','design.css','category-icons.js','admin.css','admin.js']) {
   await copyFile(new URL('../public/' + file, import.meta.url), new URL(file, dist));
 }
 await cp(new URL('../public/assets/', import.meta.url), new URL('assets/', dist), { recursive:true });

@@ -1,0 +1,73 @@
+'use strict';
+// Local-only demonstration data. Nothing is sent to a server.
+(() => {
+  const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12,'0');
+  const ago = n => new Date(Date.now() - n * 86400000).toISOString();
+  const providers = [
+    { id:id(1),name:'Camille Martin',business_name:'Atelier Démo Cuisine',business_address:'12 rue Exemple',city:'Créteil',siret:'00000000000000',trades:'["Installation de cuisine","Menuiserie"]',professional_status:'pending',verified_at:ago(1) },
+    { id:id(2),name:'Alex Bernard',business_name:'Plomberie Démo Paris',business_address:'8 avenue Exemple',city:'Paris',siret:'00000000000001',trades:'["Plomberie"]',professional_status:'approved',verified_at:ago(3) },
+    { id:id(3),name:'Lou Petit',business_name:'Électricité Démo',business_address:'3 place Exemple',city:'Vitry-sur-Seine',siret:'00000000000002',trades:'["Électricité"]',professional_status:'pending',verified_at:ago(2) }
+  ];
+  const members = [...providers.map(p => ({id:p.id,name:p.name,city:p.city,email:'pro'+p.id.slice(-1)+'@example.org',kind:'professionnel',created_at:p.verified_at})),
+    {id:id(4),name:'Morgan Leroy',email:'client@example.org',city:'Créteil',kind:'particulier',created_at:ago(4)}];
+  const jobs = [
+    {id:id(11),title:'Installer une cuisine',category:'Installation de cuisine',city:'Créteil',status:'open',created_at:ago(0)},
+    {id:id(12),title:'Réparer une fuite',category:'Plomberie',city:'Paris',status:'open',created_at:ago(1)},
+    {id:id(13),title:'Poser un luminaire',category:'Électricité',city:'Vitry-sur-Seine',status:'assigned',created_at:ago(2)},
+    {id:id(14),title:'Monter une bibliothèque',category:'Menuiserie',city:'Créteil',status:'completed',created_at:ago(3)}
+  ];
+  const reports = [{id:id(21),title:'Réparer une fuite',reason:'Description à vérifier',created_at:ago(1)}];
+  const reviews = [{id:id(31),provider:'Plomberie Démo Paris',rating:5,comment:'Intervention réalisée comme prévu.',hidden:0,created_at:ago(3)}];
+  const tickets = [{id:id(41),email:'client@example.org',category:'aide',body:'Question sur une demande de devis.',status:'open',created_at:ago(1)}];
+  const payments = [{id:id(51),title:'Monter une bibliothèque',amount:24000,fee:2400,status:'paid'}];
+  const audit = [{id:id(61),action:'approve-provider',actor:'Administration démo',reason:'Profil de démonstration vérifié',created_at:ago(3)}];
+  const lists = { providers,members,jobs,reports,reviews,tickets,payments,audit };
+  let elevated = true, auditId = 100;
+  const labels = { 'approve-provider':'approved','reject-provider':'rejected' };
+  const lower = x => String(x ?? '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  window.NOKTO_ADMIN_DEMO = async (path, method, body) => {
+    const url = new URL(path,'https://demo.invalid/');
+    const route = url.pathname.slice(1);
+    if (route === 'session') return {authenticated:true,eligible:true,elevated};
+    if (route === 'elevate' && method === 'POST') { elevated = true; return {ok:true}; }
+    if (!elevated) throw new Error('Console verrouillée.');
+    if (route === 'lock' && method === 'POST') { elevated = false; return {ok:true}; }
+    if (route === 'overview') {
+      const counts = [2,3,1,4,3,6,5,3,7,5,8,6,9,7];
+      return {members:members.filter(m => !m.suspended_at).length,openJobs:jobs.filter(j => j.status === 'open').length,
+        pendingProviders:providers.filter(p => p.professional_status === 'pending' && !p.suspended_at).length,
+        openTickets:tickets.filter(t => t.status === 'open').length,reports:reports.filter(r => !r.resolved_at).length,
+        volume:payments.filter(p => p.status === 'paid').reduce((n,p) => n+p.amount,0),
+        fees:payments.filter(p => p.status === 'paid').reduce((n,p) => n+p.fee,0),
+        series:counts.map((count,i) => ({day:ago(13-i).slice(0,10),count})),recent:jobs.slice(0,5)};
+    }
+    if (route === 'list') {
+      const section = url.searchParams.get('section'), q = lower(url.searchParams.get('q')), status = url.searchParams.get('status');
+      if (!Object.hasOwn(lists,section)) throw new Error('Section inconnue.');
+      const offset = Math.max(0,Number(url.searchParams.get('offset')) || 0);
+      const rows = lists[section].filter(x => (!q || lower(Object.values(x).join(' ')).includes(q)) &&
+        (!status || (x.status || x.professional_status) === status));
+      return {items:rows.slice(offset,offset+50),next:rows.length > offset+50 ? offset+50 : null};
+    }
+    if (route === 'actions' && method === 'POST') {
+      const {action,targetId,reason} = body || {};
+      const target = section => lists[section].find(x => x.id === targetId);
+      if (typeof reason !== 'string' || reason.trim().length < 5) throw new Error('Motif requis.');
+      let item;
+      if (Object.hasOwn(labels,action)) {
+        item = target('providers'); if (item) { item.professional_status = labels[action];
+          const member = target('members'); if (member) member.professional_status = labels[action]; }
+      } else if (['suspend-member','restore-member'].includes(action)) {
+        item = target('members'); if (item) { item.suspended_at = action === 'suspend-member' ? ago(0) : null;
+          const provider = target('providers'); if (provider) provider.suspended_at = item.suspended_at; }
+      } else if (['hide-job','restore-job'].includes(action)) { item = target('jobs'); if (item) item.status = action === 'hide-job' ? 'hidden' : 'open'; }
+      else if (['hide-review','restore-review'].includes(action)) { item = target('reviews'); if (item) item.hidden = action === 'hide-review' ? 1 : 0; }
+      else if (action === 'close-ticket') { item = target('tickets'); if (item) item.status = 'closed'; }
+      else if (action === 'resolve-report') { item = target('reports'); if (item) item.resolved_at = ago(0); }
+      if (!item) throw new Error('Élément introuvable.');
+      audit.unshift({id:id(auditId++),action,actor:'Administration démo',reason:reason.trim(),created_at:ago(0)});
+      return {ok:true};
+    }
+    throw new Error('Action inconnue.');
+  };
+})();

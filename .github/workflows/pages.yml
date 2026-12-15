@@ -5,6 +5,10 @@ on:
     paths:
       - 'preview/**'
       - 'scripts/build-preview.mjs'
+      - 'scripts/sync-preview-admin.mjs'
+      - 'public/admin.css'
+      - 'public/admin.js'
+      - 'public/admin.html'
       - 'public/styles.css'
       - 'public/design.css'
       - 'public/category-icons.js'
@@ -29,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node scripts/build-preview.mjs
+      - run: node scripts/sync-preview-admin.mjs && node scripts/build-preview.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
