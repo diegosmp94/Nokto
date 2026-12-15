@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="NOKTO met en relation les personnes qui ont un besoin et les prestataires de proximité, dans de nombreux métiers.">
+  <meta name="theme-color" content="#f8f6fc">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+  <title>NOKTO — Services et métiers de proximité</title>
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="NOKTO, accueil"><img src="/assets/mark.svg" alt="" width="36" height="36">NOKTO</a>
+      <button id="menu-toggle" class="menu-toggle" aria-expanded="false" aria-controls="navigation">Menu</button>
+      <nav id="navigation" aria-label="Navigation principale">
+        <a href="#metiers">Métiers</a>
+        <a href="#demandes">Demandes</a>
+        <a href="#prestataires">Prestataires</a>
+        <a href="#fonctionnement">Comment ça marche</a>
+        <button id="account-button" class="button secondary small">Se connecter</button>
+        <button id="post-button" class="button small">Publier une demande <span aria-hidden="true">↗</span></button>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow"><span aria-hidden="true">✦</span> Services de proximité</p>
+          <h1>Trouvez un professionnel<br><em>près de chez vous.</em></h1>
+          <p class="intro">Une fuite, des travaux ou un besoin de ménage ? Recherchez un prestataire par métier et par ville, puis contactez-le directement.</p>
+          <form id="hero-search" class="hero-search">
+            <div><label for="hero-category">Quel métier ?</label><select id="hero-category"><option value="">Tous les métiers</option></select></div>
+            <div><label for="hero-city">Dans quelle ville ?</label><input id="hero-city" placeholder="Ex. Paris" maxlength="80" autocomplete="address-level2"></div>
+            <button class="button" type="submit">Rechercher <span aria-hidden="true">↗</span></button>
+          </form>
+          <div class="actions">
+            <button class="button secondary" id="hero-post">Publier une demande</button>
+            <a class="text-link" href="#metiers">Explorer les métiers <span aria-hidden="true">↓</span></a>
+          </div>
+          <p class="caption">Pour les particuliers et les professionnels</p>
+        </div>
+        <figure class="hero-art"><img src="/assets/trades.svg" alt="Illustration de métiers et de services de proximité" width="640" height="480"></figure>
+      </div>
+    </section>
+    <div class="trust-strip"><div class="wrap trust-grid">
+      <div><span class="mini-icon" aria-hidden="true">⌖</span><strong>Demandes locales</strong></div>
+      <div><span class="mini-icon" aria-hidden="true">↗</span><strong>Propositions directes</strong></div>
+      <div><span class="mini-icon" aria-hidden="true">☆</span><strong>Avis après prestation</strong></div>
+    </div></div>
+    <section id="metiers" class="section wrap">
+      <div class="section-heading"><div><p class="eyebrow">Catalogue</p><h2>Explorez les métiers</h2></div><p>Choisissez un métier pour trouver les prestataires correspondants.</p></div>
+      <div id="category-grid" class="category-grid"></div>
+    </section>
+    <section id="prestataires" class="section listings">
+      <div class="wrap">
+        <div class="section-heading"><div><p class="eyebrow">Annuaire</p><h2>Trouver un prestataire</h2></div><p>Consultez les profils librement et contactez le prestataire de votre choix.</p></div>
+        <form id="provider-search" class="filters">
+          <div><label for="provider-category">Métier</label><select id="provider-category"><option value="">Tous les métiers</option></select></div>
+          <div><label for="provider-city">Ville</label><input id="provider-city" placeholder="Ex. Créteil" maxlength="80" autocomplete="address-level2"></div>
+          <button class="button" type="submit">Rechercher</button>
+          <button id="clear-provider-search" class="button secondary" type="button">Effacer</button>
+        </form>
+        <p id="provider-status" role="status" aria-live="polite"></p>
+        <div id="provider-list" class="job-grid"></div>
+        <button id="more-providers" class="button secondary more" type="button" hidden>Afficher plus de profils</button>
+      </div>
+    </section>
+    <section id="demandes" class="section listings">
+      <div class="wrap">
+        <div class="section-heading"><div><p class="eyebrow">À proximité</p><h2>Demandes ouvertes</h2></div><p>Consultez les besoins publiés et proposez vos services.</p></div>
+        <form id="filters" class="filters">
+          <div><label for="filter-category">Métier</label><select id="filter-category"><option value="">Tous les métiers</option></select></div>
+          <div><label for="filter-city">Ville</label><input id="filter-city" placeholder="Ex. Paris" maxlength="80"></div>
+          <button class="button secondary" type="submit">Rechercher</button>
+        </form>
+        <p id="list-status" role="status" aria-live="polite"></p>
+        <div id="job-list" class="job-grid"></div>
+      </div>
+    </section>
+    <section id="fonctionnement" class="section wrap">
+      <p class="eyebrow">Comment ça marche</p><h2>Du besoin à la prestation</h2>
+      <ol class="steps">
+        <li><span>01</span><h3>Décrivez votre besoin</h3><p>Choisissez un métier, une ville et décrivez votre projet.</p></li>
+        <li><span>02</span><h3>Recevez des propositions</h3><p>Les membres intéressés vous proposent un prix et un message.</p></li>
+        <li><span>03</span><h3>Choisissez et évaluez</h3><p>Échangez en privé, sélectionnez une proposition puis laissez un avis après la prestation.</p></li>
+      </ol>
+    </section>
+    <section id="dashboard" class="section listings" hidden><div class="wrap">
+      <div class="section-heading"><div><p class="eyebrow">Espace membre</p><h2>Mon tableau de bord</h2></div>
+      <div class="actions"><button id="profile-button" class="button secondary small">Modifier mon profil</button><button id="logout" class="button secondary small">Déconnexion</button></div></div>
+      <p id="dashboard-status" role="status"></p>
+      <h3>Mes demandes</h3><div id="my-jobs" class="job-grid"></div>
+      <h3 class="subheading">Demandes reçues directement</h3><div id="incoming-jobs" class="job-grid"></div>
+      <h3 class="subheading">Mes propositions et échanges</h3><div id="my-offers" class="job-grid"></div>
+    </div></section>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner">
+    <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="30" height="30">NOKTO</a>
+    <p>Services de proximité</p><div><a href="/mentions-legales.html">Mentions légales</a><a href="/confidentialite.html">Confidentialité</a></div>
+  </div></footer>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <div class="modal-head"><h2 id="modal-title"></h2><button id="close-modal" class="close" aria-label="Fermer">×</button></div>
+    <div id="modal-content"></div>
+    <p id="modal-status" role="status" aria-live="polite"></p>
+  </dialog>
+  <noscript><p class="wrap">JavaScript est nécessaire pour consulter les demandes et utiliser votre espace membre.</p></noscript>
+</body>
+</html>
