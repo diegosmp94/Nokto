@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistance et signalement — NOKTO</title><link rel="stylesheet" href="/styles.css"><script src="/assistance.js" defer></script></head>
+<body><header class="site-header"><div class="wrap header-inner"><a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="34" height="34">NOKTO</a><a href="/">Accueil</a></div></header>
+<main class="wrap section quote-section"><div><p class="eyebrow">Assistance</p><h1>Contacter NOKTO</h1><p>Posez une question, signalez un contenu ou exercez vos droits sur vos données. Précisez le lien concerné et les éléments utiles.</p><p><a href="/confidentialite.html">Politique de confidentialité</a></p></div>
+<form id="support-form" class="form-card stack">
+<label for="category">Motif</label><select id="category" name="category"><option value="aide">Assistance</option><option value="signalement">Signalement d’un contenu</option><option value="donnees">Données personnelles</option></select>
+<label for="email">Adresse e-mail de réponse</label><input id="email" name="email" type="email" maxlength="254" required autocomplete="email">
+<label for="reference">Référence ou lien du contenu, si applicable</label><input id="reference" name="reference" maxlength="120">
+<label for="body">Description</label><textarea id="body" name="body" minlength="20" maxlength="3000" rows="5" required></textarea>
+<button class="button" type="submit">Envoyer</button><p id="support-status" role="status" aria-live="polite"></p></form></main>
+<footer class="footer"><div class="wrap footer-inner"><a href="/mentions-legales.html">Mentions légales</a><a href="/confidentialite.html">Confidentialité</a></div></footer></body></html>

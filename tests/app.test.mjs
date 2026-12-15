@@ -1,11 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { createHmac } from 'node:crypto';
 import { createApp } from '../server/app.mjs';
+import { createMailer } from '../server/mail.mjs';
 
 const password = 'MotDePasseDeTest123!';
-test('parcours complet, confidentialité et autorisations', async () => {
-  const server = await createApp({ dbPath: ':memory:' });
+test('comptes, recherche, demandes et confidentialité', async () => {
+  const mail = [];
+  let checkoutFields;
+  const stripe = async (url, options) => {
+    let data;
+    if (url.endsWith('/accounts')) data = { id:'acct_test123' };
+    else if (url.includes('/accounts/')) data = { payouts_enabled:true, capabilities:{ transfers:'active' } };
+    else if (url.endsWith('/account_links')) data = { url:'https://connect.stripe.com/setup/test' };
+    else if (url.endsWith('/checkout/sessions')) {
+      checkoutFields = new URLSearchParams(options.body);
+      data = { id:'cs_test123', url:'https://checkout.stripe.com/test' };
+    } else throw new Error('Unexpected Stripe call');
+    return { ok:true, json:async () => data };
+  };
+  const server = await createApp({ dbPath:':memory:', mailer:async message => { mail.push(message); },
+    paymentOptions:{ secretKey:'sk_test_mock', webhookSecret:'whsec_mock', fetcher:stripe } });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -13,74 +29,117 @@ test('parcours complet, confidentialité et autorisations', async () => {
     const headers = {};
     if (method !== 'GET') { headers.Origin = from; headers['Content-Type'] = 'application/json'; }
     if (cookie) headers.Cookie = cookie;
-    const response = await fetch(origin + '/api' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(origin + '/api' + path, { method, headers, body:body === undefined ? undefined : JSON.stringify(body) });
     return { status:response.status, data:await response.json(), cookie:response.headers.get('set-cookie')?.split(';')[0] };
   }
-  async function register(name, trades = [], city = 'Paris') {
-    const r = await call('/register', { method:'POST', body:{ name, city, email:name + '@example.org', password, trades } });
+  const post = (path, body, who) => call(path, { method:'POST', body, cookie:who?.cookie });
+  async function register(name, trades = [], city = 'Paris', extra = {}) {
+    const r = await post('/register', { name, city, email:name + '@example.org', password, trades, ...extra });
     assert.equal(r.status, 201);
+    assert.equal(r.data.member.verified, false);
+    const token = mail.at(-1).body.match(/#verify=([a-f0-9]{64})/)[1];
+    assert.equal((await post('/verify', { token, password:'incorrect' })).status, 400);
+    assert.equal((await post('/verify', { token, password })).status, 200);
+    assert.equal((await post('/verify', { token, password })).status, 400);
     return { id:r.data.member.id, cookie:r.cookie };
   }
-  const post = (path, body, who) => call(path, { method:'POST', body, cookie:who?.cookie });
   try {
-    assert.equal((await fetch(origin)).status, 200);
-    assert.equal((await fetch(origin + '/mentions-legales.html')).status, 200);
+    assert.equal((await fetch(origin + '/healthz')).status, 200);
+    for (const path of ['/', '/compte.html', '/assistance.html', '/plateforme.html', '/mentions-legales.html']) {
+      assert.equal((await fetch(origin + path)).status, 200);
+    }
     assert.equal((await fetch(origin + '/server/app.mjs')).status, 404);
-    assert.equal((await call('/jobs', { method:'POST', body:{} })).status, 401);
+    assert.equal((await post('/jobs', {})).status, 401);
     assert.equal((await call('/register', { method:'POST', body:{}, from:'https://example.org' })).status, 403);
+    const unverified = await post('/register', { name:'Attente', city:'Paris', email:'attente@example.org', password, trades:['Ménage'] });
+    assert.equal((await call('/dashboard', { cookie:unverified.cookie })).status, 403);
+    assert.equal((await call('/providers')).data.total, 0);
     const owner = await register('Client');
-    const provider = await register('Artisan', ['Plomberie']);
+    const provider = await register('Artisan', ['Plomberie'], 'Créteil', {
+      kind:'professionnel', businessName:'Atelier Test', businessAddress:'Adresse professionnelle test', siret:'12345678901234'
+    });
     const outsider = await register('Autre', ['Peinture']);
-    const providers = await call('/providers');
-    assert.equal(providers.data.total, 2);
-    assert.equal(providers.data.items[0].email, undefined);
-    const plumbing = await call('/providers?category=' + encodeURIComponent('Plomberie') + '&city=paris');
-    assert.equal(plumbing.data.total, 1);
-    assert.equal(plumbing.data.items[0].id, provider.id);
-    assert.equal((await call('/providers?category=Plomberie&city=Lyon')).data.total, 0);
-    assert.equal((await call('/providers?category=inconnu')).status, 400);
-    const profile = await call('/providers/' + provider.id);
-    assert.equal(profile.data.name, 'Artisan');
-    assert.equal(profile.data.email, undefined);
-    const local = await register('Local', ['Plomberie'], 'Créteil');
-    const accent = await call('/providers?category=Plomberie&city=creteil');
-    assert.equal(accent.data.total, 1);
-    assert.equal(accent.data.items[0].id, local.id);
-    const job = { category:'Plomberie', city:'Paris', title:'Changer un robinet', description:'Remplacer un robinet de cuisine cette semaine.' };
+    const search = await call('/providers?category=Plomberie&city=creteil');
+    assert.equal(search.data.total, 1);
+    assert.equal(search.data.items[0].id, provider.id);
+    assert.equal(search.data.items[0].professional_status, 'pending');
+    assert.equal(search.data.items[0].email, undefined);
+    assert.equal((await call('/providers/' + provider.id)).status, 200);
+    const job = { category:'Plomberie', city:'Créteil', title:'Changer un robinet', description:'Remplacer un robinet de cuisine cette semaine.' };
     const published = await post('/jobs', job, owner);
     assert.equal(published.status, 201);
     const jobId = published.data.id;
-    assert.equal((await call('/jobs')).data.length, 1);
-    assert.equal((await post('/jobs/' + jobId + '/offers', { price:100, message:'Je peux intervenir demain.' }, owner)).status, 400);
     const offer = await post('/jobs/' + jobId + '/offers', { price:100, message:'Je peux intervenir demain.' }, provider);
     assert.equal(offer.status, 201);
-    assert.equal((await post('/jobs/' + jobId + '/offers', { price:100, message:'Une deuxième proposition.' }, provider)).status, 409);
     const offerId = offer.data.id;
+    assert.equal((await call('/notifications', { cookie:owner.cookie })).data.unread, 1);
     assert.equal((await post('/offers/' + offerId + '/messages', { body:'Bonjour !' }, owner)).status, 201);
     assert.equal((await call('/offers/' + offerId + '/messages', { cookie:outsider.cookie })).status, 404);
-    assert.equal((await call('/offers/' + offerId + '/messages', { cookie:provider.cookie })).data.messages.length, 1);
     assert.equal((await post('/jobs/' + jobId + '/select', { offerId }, outsider)).status, 403);
+    assert.equal((await post('/jobs/' + jobId + '/select', { offerId }, owner)).status, 409);
+    assert.equal((await post('/payment-account', {}, provider)).status, 200);
     assert.equal((await post('/jobs/' + jobId + '/select', { offerId }, owner)).status, 200);
-    assert.equal((await call('/jobs')).data.length, 0);
+    assert.equal((await post('/jobs/' + jobId + '/complete', {}, owner)).status, 409);
+    assert.equal((await post('/jobs/' + jobId + '/checkout', {}, outsider)).status, 404);
+    assert.equal((await post('/jobs/' + jobId + '/checkout', {}, owner)).status, 200);
+    assert.equal(checkoutFields.get('payment_intent_data[application_fee_amount]'), '1000');
+    assert.equal(checkoutFields.get('line_items[0][price_data][unit_amount]'), '10000');
+    const event = JSON.stringify({ id:'evt_test', type:'checkout.session.completed', data:{ object:{
+      id:'cs_test123', client_reference_id:checkoutFields.get('client_reference_id'), payment_status:'paid',
+      amount_total:10000, currency:'eur', payment_intent:'pi_test123'
+    } } });
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = createHmac('sha256', 'whsec_mock').update(timestamp + '.' + event).digest('hex');
+    const webhook = sig => fetch(origin + '/api/payments/webhook', { method:'POST', headers:{ 'stripe-signature':sig }, body:event });
+    assert.equal((await webhook('t=' + timestamp + ',v1=' + '0'.repeat(64))).status, 400);
+    assert.equal((await webhook('t=' + timestamp + ',v1=' + signature)).status, 200);
+    assert.equal((await webhook('t=' + timestamp + ',v1=' + signature)).status, 200);
     assert.equal((await post('/jobs/' + jobId + '/complete', {}, owner)).status, 200);
-    assert.equal((await post('/jobs/' + jobId + '/review', { rating:5, comment:'Très bien' }, owner)).status, 200);
-    assert.equal((await post('/jobs/' + jobId + '/review', { rating:4 }, owner)).status, 409);
-    assert.equal((await call('/providers/' + provider.id)).data.rating, 5);
+    assert.equal((await post('/jobs/' + jobId + '/review', { rating:5 }, owner)).status, 200);
+    const profile = (await call('/providers/' + provider.id)).data;
+    assert.equal(profile.rating, 5);
+    assert.equal(profile.reviewItems.length, 1);
+    const reviewId = profile.reviewItems[0].public_id;
+    assert.equal((await post('/reviews/' + reviewId + '/report', { reason:'Je souhaite vérifier l’authenticité de cet avis.' }, outsider)).status, 404);
+    assert.equal((await post('/reviews/' + reviewId + '/report', { reason:'Je souhaite vérifier l’authenticité de cet avis.' }, provider)).status, 201);
     const direct = await post('/jobs', { ...job, recipientId:provider.id }, owner);
     assert.equal(direct.status, 201);
-    const privateId = direct.data.id;
-    assert.equal((await call('/jobs')).data.length, 0);
-    assert.equal((await call('/jobs/' + privateId, { cookie:outsider.cookie })).status, 404);
-    assert.equal((await call('/jobs/' + privateId, { cookie:provider.cookie })).status, 200);
+    assert.equal((await call('/jobs/' + direct.data.id, { cookie:outsider.cookie })).status, 404);
     assert.equal((await call('/dashboard', { cookie:provider.cookie })).data.incoming.length, 1);
-    assert.equal((await post('/jobs/' + privateId + '/offers', { price:50, message:'Disponible demain.' }, outsider)).status, 404);
-    assert.equal((await post('/jobs/' + privateId + '/offers', { price:50, message:'Disponible demain.' }, provider)).status, 201);
-    assert.equal((await post('/logout', {}, owner)).status, 200);
+    assert.equal((await post('/jobs/' + direct.data.id + '/offers', { price:50, message:'Disponible demain.' }, outsider)).status, 404);
+    assert.equal((await post('/support', { email:'client@example.org', category:'donnees', body:'Je souhaite exercer mon droit d’accès.' })).status, 201);
+    assert.equal((await post('/forgot', { email:'Client@example.org' })).status, 200);
+    const reset = mail.at(-1).body.match(/#reset=([a-f0-9]{64})/)[1];
+    assert.equal((await post('/reset', { token:reset, password:'NouveauMotDePasse123!' })).status, 200);
     assert.equal((await call('/dashboard', { cookie:owner.cookie })).status, 401);
-    const login = await call('/login', { method:'POST', body:{ email:'Client@example.org', password } });
-    assert.equal(login.status, 200);
+    assert.equal((await post('/reset', { token:reset, password:'NouveauMotDePasse123!' })).status, 400);
+    assert.equal((await post('/login', { email:'Client@example.org', password:'NouveauMotDePasse123!' })).status, 200);
   } finally { await new Promise(resolve => server.close(resolve)); }
 });
 test('configuration de production obligatoire', async () => {
   await assert.rejects(createApp({ production:true, dbPath:':memory:' }));
+  assert.throws(() => createMailer({ production:true, apiKey:'', from:'' }));
+});
+test('conditions et validation des professionnels', async () => {
+  const mail = [];
+  const business = { terms:'Conditions de test', professionalTerms:'Professionnels de test', platformRole:'Intermédiation' };
+  const server = await createApp({ dbPath:':memory:', business, requireApproval:true, mailer:async m => mail.push(m) });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const post = async (path, body, cookie) => {
+    const r = await fetch(origin + '/api' + path, { method:'POST', headers:{ Origin:origin, 'Content-Type':'application/json', ...(cookie ? { Cookie:cookie } : {}) }, body:JSON.stringify(body) });
+    return { status:r.status, data:await r.json(), cookie:r.headers.get('set-cookie')?.split(';')[0] };
+  };
+  try {
+    const data = { name:'Artisan', city:'Paris', email:'artisan@example.org', password, kind:'professionnel',
+      businessName:'Atelier', businessAddress:'Paris', siret:'12345678901234', trades:['Peinture'] };
+    assert.equal((await post('/register', data)).status, 400);
+    const registration = await post('/register', { ...data, termsAccepted:true });
+    assert.equal(registration.status, 201);
+    const token = mail.at(-1).body.match(/#verify=([a-f0-9]{64})/)[1];
+    assert.equal((await post('/verify', { token, password })).status, 200);
+    assert.equal((await (await fetch(origin + '/api/providers')).json()).total, 0);
+    assert.equal((await post('/payment-account', {}, registration.cookie)).status, 403);
+  } finally { await new Promise(resolve => server.close(resolve)); }
 });

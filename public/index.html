@@ -26,6 +26,9 @@
       </nav>
     </div>
   </header>
+  <div id="verification-banner" class="verification-banner" hidden>
+    <div class="wrap"><span id="verification-message">Votre adresse e-mail doit être vérifiée pour utiliser votre espace.</span> <button id="verify-button" class="button secondary small">Vérifier mon adresse</button></div>
+  </div>
   <main id="main">
     <section class="hero">
       <div class="wrap hero-grid">
@@ -93,6 +96,8 @@
     <section id="dashboard" class="section listings" hidden><div class="wrap">
       <div class="section-heading"><div><p class="eyebrow">Espace membre</p><h2>Mon tableau de bord</h2></div>
       <div class="actions"><button id="profile-button" class="button secondary small">Modifier mon profil</button><button id="logout" class="button secondary small">Déconnexion</button></div></div>
+      <button id="notifications-button" class="button secondary small">Notifications</button>
+      <button id="payment-account-button" class="button secondary small">Mon compte de paiement</button>
       <p id="dashboard-status" role="status"></p>
       <h3>Mes demandes</h3><div id="my-jobs" class="job-grid"></div>
       <h3 class="subheading">Demandes reçues directement</h3><div id="incoming-jobs" class="job-grid"></div>
@@ -101,7 +106,7 @@
   </main>
   <footer class="footer"><div class="wrap footer-inner">
     <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="30" height="30">NOKTO</a>
-    <p>Services de proximité</p><div><a href="/mentions-legales.html">Mentions légales</a><a href="/confidentialite.html">Confidentialité</a></div>
+    <p>Services de proximité</p><div><a href="/mentions-legales.html">Mentions légales</a><a href="/confidentialite.html">Confidentialité</a><a href="/plateforme.html">Fonctionnement et conditions</a><a href="/assistance.html">Assistance</a></div>
   </div></footer>
   <dialog id="modal" aria-labelledby="modal-title">
     <div class="modal-head"><h2 id="modal-title"></h2><button id="close-modal" class="close" aria-label="Fermer">×</button></div>

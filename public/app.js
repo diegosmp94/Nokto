@@ -6,6 +6,8 @@ const content = $('#modal-content');
 const status = $('#modal-status');
 let me = null;
 let categories = [];
+let legalConfigured = false;
+let settings = {};
 let afterLogin = null;
 let providerOffset = 0;
 let providerRequest = 0;
@@ -24,6 +26,7 @@ const icons = {
   'Climatisation et chauffage': 'M12 2v20 M3 7l18 10 M3 17 21 7 M9 4l3 3 3-3 M9 20l3-3 3 3',
   'Carrelage': 'M3 3h8v8H3z M13 3h8v8h-8z M3 13h8v8H3z M13 13h8v8h-8z',
   'Montage de meubles': 'M3 8h18v4H3z M6 12v9 M18 12v9 M5 8V4h14v4',
+  'Installation de cuisine': 'M3 10h18v3H3z M5 13v8h14v-8 M12 13v8 M7 10V6h5v4 M15 7h3',
   'Services à la personne': 'M12 21 3 12c-4-7 4-11 9-5 5-6 13-2 9 5z',
   'Autres services': 'M4 12h1 M11 12h2 M19 12h1'
 };
@@ -51,7 +54,7 @@ function icon(name) {
 function btn(label, action, secondary = false) {
   return el('button', { type:'button', class:secondary ? 'button secondary small' : 'button small', onClick:action }, label);
 }
-function message(error) { status.textContent = error.message || 'Une erreur est survenue.'; }
+function message(error) { status.className = 'error'; status.textContent = error.message || 'Une erreur est survenue.'; }
 async function api(path, method = 'GET', body) {
   const response = await fetch('/api' + path, {
     method, headers: body === undefined ? {} : { 'Content-Type':'application/json' },
@@ -65,6 +68,7 @@ function openModal(title, ...nodes) {
   $('#modal-title').textContent = title;
   content.replaceChildren(...nodes);
   status.textContent = '';
+  status.className = '';
   if (!modal.open) modal.showModal();
 }
 function field(label, name, options = {}) {
@@ -101,16 +105,65 @@ function tradeField(selected = []) {
   return group;
 }
 function profileData(data, form) {
-  return { ...data, trades: new FormData(form).getAll('trades') };
+  return { ...data, termsAccepted:data.termsAccepted === 'on', trades: new FormData(form).getAll('trades') };
+}
+function identityFields(member = {}) {
+  const kind = el('select', { name:'kind' },
+    el('option', { value:'particulier' }, 'Particulier'),
+    el('option', { value:'professionnel' }, 'Professionnel'));
+  kind.value = member.kind || 'particulier';
+  const company = el('div', { class:'stack' },
+    field('Raison sociale publique', 'businessName', { maxlength:120, value:member.businessName || '' }),
+    field('Adresse professionnelle publique', 'businessAddress', { maxlength:200, value:member.businessAddress || '' }),
+    field('SIRET public', 'siret', { maxlength:30, inputmode:'numeric', value:member.siret || '' }),
+    el('p', { class:'fine' }, 'Ces informations professionnelles seront visibles dans votre profil.'));
+  function update() {
+    const active = kind.value === 'professionnel';
+    company.hidden = !active;
+    company.querySelectorAll('input').forEach(input => { input.required = active; input.disabled = !active; });
+  }
+  kind.addEventListener('change', update); update();
+  return [el('label', { class:'field' }, el('span', {}, 'Statut'), kind), company];
 }
 function updateAccount() {
   $('#account-button').textContent = me ? 'Mon espace' : 'Se connecter';
-  $('#dashboard').hidden = !me;
+  $('#dashboard').hidden = !me?.verified || me.termsAccepted === false;
+  $('#verification-banner').hidden = !me || (me.verified && me.termsAccepted !== false);
+  const terms = Boolean(me?.verified && me.termsAccepted === false);
+  $('#verification-message').textContent = terms ? 'Les conditions d’utilisation doivent être acceptées.' : 'Votre adresse e-mail doit être vérifiée pour utiliser votre espace.';
+  $('#verify-button').textContent = terms ? 'Lire les conditions' : 'Vérifier mon adresse';
 }
 function needLogin(action) {
-  if (me) { action(); return; }
+  if (me?.verified && me.termsAccepted === false) { termsPrompt(action); return; }
+  if (me?.verified) { action(); return; }
+  if (me) { verificationPrompt(); return; }
   afterLogin = action;
   auth(false);
+}
+function termsPrompt(next = () => dashboard()) {
+  openModal('Conditions d’utilisation', formWith([
+    el('p', {}, el('a', { href:'/plateforme.html', target:'_blank', rel:'noopener' }, 'Lire les conditions de NOKTO')),
+    el('label', { class:'check-field' }, el('input', { type:'checkbox', required:true }), 'J’accepte les conditions en vigueur.')
+  ], 'Accepter', async () => {
+    await api('/accept-terms', 'POST', { accepted:true });
+    me.termsAccepted = true; updateAccount(); modal.close(); await next();
+  }));
+}
+function verificationPrompt() {
+  openModal('Vérifier mon adresse e-mail',
+    el('p', {}, 'Ouvrez le lien envoyé à votre adresse pour activer votre compte.'),
+    btn('Renvoyer le lien', async () => {
+      try { await api('/resend-verification', 'POST', {}); status.textContent = 'Un nouveau lien a été envoyé.'; status.className = 'success'; }
+      catch (error) { message(error); }
+    }));
+}
+function forgotPassword() {
+  openModal('Mot de passe oublié', formWith([
+    field('Adresse e-mail', 'email', { type:'email', required:true, maxlength:254, autocomplete:'email' })
+  ], 'Demander un lien', async (data) => {
+    await api('/forgot', 'POST', data);
+    openModal('Demande enregistrée', el('p', {}, 'Si cette adresse est associée à un compte, un lien de réinitialisation lui sera envoyé.'));
+  }));
 }
 function auth(register) {
   const fields = register ? [
@@ -119,17 +172,25 @@ function auth(register) {
   ] : [];
   fields.push(field('Adresse e-mail', 'email', { type:'email', required:true, autocomplete:'email', maxlength:254 }));
   fields.push(field('Mot de passe', 'password', { type:'password', required:true, minlength:12, maxlength:128, autocomplete:register ? 'new-password' : 'current-password' }));
-  if (register) fields.push(tradeField());
+  if (register) {
+    fields.push(...identityFields(), tradeField());
+    if (legalConfigured) fields.push(el('label', { class:'check-field' },
+      el('input', { type:'checkbox', name:'termsAccepted', required:true }),
+      'J’accepte les ', el('a', { href:'/plateforme.html', target:'_blank', rel:'noopener' }, 'conditions de NOKTO'), '.'));
+  }
   const form = formWith(fields, register ? 'Créer mon compte' : 'Se connecter', async (data, node) => {
     const result = await api(register ? '/register' : '/login', 'POST', register ? profileData(data, node) : data);
     me = result.member; updateAccount();
     const next = afterLogin; afterLogin = null;
     modal.close();
+    if (!me.verified) { verificationPrompt(); return; }
+    if (me.termsAccepted === false) { termsPrompt(next || (() => dashboard())); return; }
     if (next) next(); else await dashboard();
   });
   openModal(register ? 'Créer un compte' : 'Se connecter', form,
     el('p', { class:'switch' }, register ? 'Déjà membre ? ' : 'Nouveau sur NOKTO ? ',
       btn(register ? 'Se connecter' : 'Créer un compte', () => auth(!register), true)),
+    ...(!register ? [btn('Mot de passe oublié', forgotPassword, true)] : []),
     el('p', { class:'fine' }, 'Votre adresse e-mail reste privée. Consultez la ', el('a', { href:'/confidentialite.html' }, 'politique de confidentialité'), '.'));
 }
 function postJob(category = '', provider = null) {
@@ -160,6 +221,7 @@ function providerCard(p) {
   return el('article', { class:'job-card' },
     el('div', { class:'provider-avatar' }, p.name.slice(0, 1).toUpperCase()),
     el('h3', {}, p.name), el('p', { class:'location' }, '⌖ ' + p.city),
+    el('p', { class:'fine' }, p.kind === 'professionnel' ? 'Professionnel' : 'Particulier occasionnel'),
     el('p', {}, p.trades.join(' · ')),
     el('p', { class:'fine' }, p.reviews ? '★ ' + Number(p.rating).toFixed(1) + '/5 · ' + p.reviews + ' avis' : 'Aucun avis pour le moment'),
     btn('Voir le profil', () => showProvider(p.id)));
@@ -171,14 +233,36 @@ async function showProvider(providerId) {
     const nodes = [
       el('div', { class:'provider-avatar' }, p.name.slice(0, 1).toUpperCase()),
       el('p', { class:'location' }, '⌖ ' + p.city),
+      el('p', { class:'fine' }, p.kind === 'professionnel' ? 'Professionnel' : 'Particulier occasionnel'),
       el('p', {}, p.trades.join(' · ')),
       el('p', { class:'fine' }, p.reviews ? '★ ' + Number(p.rating).toFixed(1) + '/5 · ' + p.reviews + ' avis' : 'Aucun avis pour le moment')
     ];
+    if (p.kind === 'professionnel') {
+      nodes.push(el('p', {}, p.business_name + ' · SIRET ' + p.siret),
+        el('p', {}, p.business_address),
+        el('p', { class:'fine' }, p.professional_status === 'approved' ? 'Informations professionnelles vérifiées par NOKTO' : 'Professionnel déclaré, vérification en attente'));
+    }
+    if (p.reviewItems.length) {
+      nodes.push(el('h3', {}, 'Avis récents'));
+      for (const review of p.reviewItems) nodes.push(el('article', { class:'message' },
+        el('strong', {}, '★ ' + review.rating + '/5 · ' + review.name),
+        el('p', { class:'fine' }, date(review.created_at)),
+        ...(review.comment ? [el('p', { class:'preserve' }, review.comment)] : []),
+        ...(me?.id === p.id ? [btn('Signaler un doute sur cet avis', () => reportReview(review.public_id), true)] : [])));
+    }
     if (me?.id !== p.id) nodes.push(btn('Envoyer une demande privée', () => needLogin(() => postJob(p.trades[0], p))));
     else nodes.push(btn('Modifier mon profil', editProfile, true));
     nodes.push(el('p', { class:'fine' }, el('a', { href:'/?prestataire=' + encodeURIComponent(p.id) + '#prestataires' }, 'Lien du profil')));
     openModal(p.name, ...nodes);
   } catch (error) { message(error); }
+}
+function reportReview(publicId) {
+  openModal('Signaler un avis', formWith([
+    field('Motif du doute sur l’authenticité', 'reason', { tag:'textarea', required:true, minlength:20, maxlength:1000, rows:4 })
+  ], 'Envoyer le signalement', async (data) => {
+    await api('/reviews/' + publicId + '/report', 'POST', data);
+    openModal('Signalement envoyé', el('p', {}, 'NOKTO examinera votre signalement.'));
+  }));
 }
 function setProviderSearch(category, city, push = true) {
   const validCategory = categories.includes(category) ? category : '';
@@ -250,12 +334,16 @@ async function showJob(jobId) {
 }
 function offerForm(job) {
   openModal('Répondre à la demande', el('p', {}, job.title), formWith([
-    field('Prix proposé en euros', 'price', { type:'number', min:0, max:10000000, step:1, required:true }),
-    field('Votre proposition', 'message', { tag:'textarea', required:true, minlength:10, maxlength:1500, rows:4 })
+    field('Prix total proposé en euros', 'price', { type:'number', min:0.5, max:999999.99, step:0.01, required:true }),
+    field('Votre proposition', 'message', { tag:'textarea', required:true, minlength:10, maxlength:1500, rows:4 }),
+    el('p', { class:'fine' }, 'NOKTO prélève 10 % du prix du devis. Les frais de paiement sont pris sur cette commission.')
   ], 'Envoyer ma proposition', async (data) => {
-    await api('/jobs/' + job.id + '/offers', 'POST', data);
+    await api('/jobs/' + job.id + '/offers', 'POST', { message:data.message, priceCents:Math.round(Number(data.price) * 100) });
     modal.close(); await dashboard();
   }));
+}
+function euros(cents) {
+  return new Intl.NumberFormat('fr-FR', { style:'currency', currency:'EUR' }).format(cents / 100);
 }
 function reportForm(job) {
   openModal('Signaler une demande', formWith([
@@ -284,25 +372,46 @@ function myJobCard(job) {
   if (job.status === 'open') actions.append(btn('Annuler', () => {
     if (confirm('Annuler cette demande ?')) perform('/jobs/' + job.id + '/cancel');
   }, true));
-  if (job.status === 'assigned') actions.append(btn('Marquer terminée', () => {
+  if (job.status === 'assigned' && !job.payment_status?.match(/paid|review/)) actions.append(btn('Annuler le devis', () => {
+    if (confirm('Annuler ce devis avant paiement ?')) perform('/jobs/' + job.id + '/cancel');
+  }, true));
+  if (job.status === 'assigned' && job.payment_status === 'paid') actions.append(btn('Marquer terminée', () => {
     if (confirm('Confirmer que la prestation est terminée ?')) perform('/jobs/' + job.id + '/complete');
   }));
-  if (job.status === 'completed') actions.append(btn('Évaluer', () => reviewForm(job), true));
+  if (job.status === 'completed' && !job.reviewed) actions.append(btn('Évaluer', () => reviewForm(job), true));
   return el('article', { class:'job-card' }, el('span', { class:'tag' }, labels[job.status]),
     el('h3', {}, job.title), el('p', {}, job.category + ' · ' + job.city), actions);
 }
+async function checkout(jobId) {
+  try {
+    $('#dashboard-status').textContent = 'Ouverture du paiement sécurisé…';
+    const result = await api('/jobs/' + jobId + '/checkout', 'POST', {});
+    location.assign(result.url);
+  } catch (error) { $('#dashboard-status').textContent = error.message; }
+}
 function offerCard(o) {
   const actions = el('div', { class:'actions' }, btn('Échanger', () => thread(o.id), true));
-  if (o.mine && o.status === 'open') actions.append(btn('Choisir cette proposition', () => {
-    if (confirm('Attribuer la demande à ce prestataire ?')) perform('/jobs/' + o.job_id + '/select', { offerId:o.id });
+  if (o.mine && o.status === 'open') actions.append(btn('Choisir et payer', async () => {
+    if (!settings.paymentsEnabled) { $('#dashboard-status').textContent = 'Le paiement doit être configuré avant de choisir un devis.'; return; }
+    if (!confirm('Choisir ce devis et procéder au paiement de ' + euros(o.price_cents) + ' ?')) return;
+    try {
+      await api('/jobs/' + o.job_id + '/select', 'POST', { offerId:o.id });
+      await dashboard(false); await loadJobs(); await checkout(o.job_id);
+    } catch (error) { $('#dashboard-status').textContent = error.message; }
   }));
+  if (o.mine && o.selected_offer === o.id && o.status === 'assigned' && !o.payment_status?.match(/paid|review/)) {
+    actions.append(btn('Payer le devis', () => checkout(o.job_id)));
+  }
   return el('article', { class:'job-card' },
     el('span', { class:'tag' }, labels[o.status] + (o.selected_offer === o.id ? ' · Proposition choisie' : '')),
     el('h3', {}, o.title), el('p', {}, (o.mine ? 'Prestataire : ' + o.provider_name : 'Demandeur : ' + o.author_name)),
-    el('strong', { class:'price' }, o.price.toLocaleString('fr-FR') + ' €'), el('p', { class:'preserve' }, o.message), actions);
+    ...(o.selected_offer === o.id ? [el('p', { class:'fine' }, o.payment_status === 'paid' ? 'Paiement confirmé' : o.payment_status === 'review' ? 'Paiement en cours de vérification' : 'Paiement à confirmer')] : []),
+    el('strong', { class:'price' }, euros(o.price_cents)), el('p', { class:'preserve' }, o.message), actions);
 }
 async function dashboard(scroll = true) {
   if (!me) return;
+  if (!me.verified) { verificationPrompt(); return; }
+  if (me.termsAccepted === false) { termsPrompt(); return; }
   try {
     const data = await api('/dashboard');
     $('#dashboard-status').textContent = '';
@@ -331,10 +440,10 @@ async function thread(offerId) {
 function editProfile() {
   const form = formWith([
     field('Nom affiché', 'name', { required:true, minlength:2, maxlength:60, value:me.name }),
-    field('Ville', 'city', { required:true, minlength:2, maxlength:80, value:me.city }), tradeField(me.trades)
+    field('Ville', 'city', { required:true, minlength:2, maxlength:80, value:me.city }), ...identityFields(me), tradeField(me.trades)
   ], 'Enregistrer', async (data, node) => {
     const result = await api('/profile', 'PATCH', profileData(data, node));
-    me = result.member; modal.close(); await loadProviders();
+    me = { ...me, ...result.member }; modal.close(); await loadProviders();
   });
   openModal('Modifier mon profil', form);
 }
@@ -352,6 +461,33 @@ function renderCategories() {
 $('#close-modal').addEventListener('click', () => { afterLogin = null; modal.close(); });
 modal.addEventListener('cancel', () => { afterLogin = null; });
 $('#account-button').addEventListener('click', () => me ? dashboard() : auth(false));
+$('#verify-button').addEventListener('click', () => me?.verified ? termsPrompt() : verificationPrompt());
+$('#payment-account-button').addEventListener('click', async () => {
+  try {
+    const state = await api('/payment-account');
+    openModal('Compte de paiement',
+      el('p', {}, !state.enabled ? 'Les paiements ne sont pas encore configurés.' : state.ready ? 'Votre compte de paiement est prêt.' : 'Complétez votre inscription auprès de Stripe pour recevoir les paiements.'),
+      ...(state.enabled ? [btn(state.ready ? 'Mettre à jour mon inscription' : 'Configurer mon compte', async () => {
+        try { const result = await api('/payment-account', 'POST', {}); location.assign(result.url); }
+        catch (error) { message(error); }
+      })] : []));
+  } catch (error) { $('#dashboard-status').textContent = error.message; }
+});
+$('#notifications-button').addEventListener('click', async () => {
+  try {
+    const data = await api('/notifications');
+    openModal('Notifications', ...(data.items.length ? data.items.map(item => el('p', {}, item.body)) : [el('p', {}, 'Aucune notification.')]));
+    await api('/notifications/read', 'POST', {});
+    $('#notifications-button').textContent = 'Notifications';
+  } catch (error) { message(error); }
+});
+async function updateNotifications() {
+  if (!me?.verified || me.termsAccepted === false) return;
+  try {
+    const data = await api('/notifications');
+    $('#notifications-button').textContent = data.unread ? 'Notifications (' + data.unread + ')' : 'Notifications';
+  } catch { /* La prochaine actualisation réessaiera. */ }
+}
 for (const id of ['#post-button', '#hero-post']) $(id).addEventListener('click', () => needLogin(() => postJob()));
 $('#filters').addEventListener('submit', (event) => { event.preventDefault(); loadJobs(); });
 $('#hero-search').addEventListener('submit', (event) => {
@@ -385,7 +521,10 @@ $('#navigation').addEventListener('click', (event) => {
 });
 (async () => {
   try {
-    const [cats, current] = await Promise.all([api('/categories'), api('/me')]);
-    categories = cats; me = current.member; renderCategories(); updateAccount(); restoreProviderSearch(); await loadJobs();
+    const [cats, current, legal, options] = await Promise.all([api('/categories'), api('/me'), api('/legal'), api('/settings')]);
+    categories = cats; me = current.member; legalConfigured = legal.configured; settings = options;
+    renderCategories(); updateAccount(); restoreProviderSearch(); await Promise.all([loadJobs(), updateNotifications()]);
+    if (new URLSearchParams(location.search).has('paiement') && me?.verified) await dashboard();
   } catch (error) { $('#list-status').textContent = error.message; }
 })();
+setInterval(() => { if (!document.hidden) updateNotifications(); }, 60000);

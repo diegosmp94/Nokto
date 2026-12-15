@@ -1,88 +1,99 @@
 # NOKTO
 
-Plateforme de mise en relation locale pour plusieurs métiers. Les membres peuvent publier un besoin, recevoir des propositions, échanger en privé et choisir un prestataire. Un même compte peut demander une prestation et proposer ses services.
+Plateforme de mise en relation de particuliers et de prestataires pour des interventions locales en France métropolitaine.
 
-Cette version est une reconstruction autonome du concept. Elle ne contient pas les sources ni les données du site actuellement en ligne.
+## Fonctionnalités
 
-## Démarrage
+- Annuaire public, recherche par métier et ville, pagination et profils partageables.
+- Comptes particuliers et professionnels, confirmation de l’adresse e-mail, récupération du mot de passe et gestion du profil.
+- Demandes publiques ou privées, devis, messagerie et suivi dans un tableau de bord.
+- Sélection d’un devis, paiement par carte via Stripe Connect et commission NOKTO de 10 % du prix payé.
+- Les frais Stripe sont supportés par NOKTO sur sa commission. Les fonds destinés au prestataire sont transférés sur son compte connecté selon les règles de Stripe.
+- Avis et notes après une prestation payée puis terminée. Les prestataires peuvent signaler un doute sur un avis.
+- Assistance, signalements, modération et traitement manuel des demandes relatives aux données.
 
-Node.js 24 ou supérieur est nécessaire. Le serveur utilise SQLite intégré à Node.js, sans dépendance npm externe.
+## Démarrage local
+
+Node.js 24 ou supérieur est nécessaire. Le serveur utilise SQLite intégré à Node.js.
 
 ~~~sh
 npm test
 npm start
 ~~~
 
-Ouvrir http://127.0.0.1:3000. La base locale est créée dans `data/nokto.sqlite`. Les données de démonstration sont enregistrées dans cette base. Deux comptes permettent de tester le parcours complet.
+Ouvrir http://127.0.0.1:3000. La base est créée dans `data/nokto.sqlite`. Sans service d’envoi configuré, les messages de vérification sont déposés dans `data/outbox/`. Ils contiennent des liens secrets et doivent rester privés.
 
-## Fonctionnalités
+Sans clés Stripe, les paiements et la sélection des devis sont désactivés. Pour tester avec Stripe, utiliser des clés de test et un webhook de test. L’adresse de retour est configurée par `PUBLIC_ORIGIN`, qui doit correspondre à l’origine du site utilisé.
 
-- Catalogue de 15 catégories, dont plomberie, électricité, rénovation, ménage, jardinage et informatique.
-- Recherche publique de prestataires par métier et ville depuis l’accueil et l’annuaire.
-- Résultats paginés, liens partageables vers les recherches et les profils.
-- Recherche des demandes ouvertes par métier et ville.
-- Inscription, connexion, profil et choix des métiers affichés dans l’annuaire.
-- Demandes publiques ou privées adressées à un prestataire de l’annuaire.
-- Propositions avec prix, messagerie privée, sélection, annulation et fin de prestation.
-- Évaluation du prestataire après une prestation terminée, avec moyenne dans l’annuaire.
-- Signalement des demandes et outils de modération depuis le serveur.
-- Interface responsive, pages légales configurables et contrôles d’accès côté serveur.
+## Paiements Stripe Connect
 
-Les prix sont des propositions en euros. Aucun paiement, abonnement ou prélèvement de commission n’est intégré. Les profils ne sont pas certifiés.
+NOKTO crée une session Checkout sur son compte de plateforme avec une destination connectée et une commission de 10 %. Stripe déduit ses frais du compte de plateforme pour ce type de paiement. La plateforme assume également les remboursements et contestations associés. Confirmer les responsabilités contractuelles, fiscales et commerciales avec les conseillers de l’entreprise avant le lancement.
 
-## Recherche d’un professionnel
+Le prestataire ouvre son compte connecté depuis son tableau de bord et complète la procédure Stripe. Pour les professionnels, NOKTO valide préalablement le profil. Le client choisit un devis puis est redirigé vers Checkout. Seul un événement signé de Stripe confirme le paiement. Le retour du navigateur ne suffit pas à valider le paiement.
 
-Depuis l’accueil, sélectionner par exemple « Plomberie », saisir « Créteil » et lancer la recherche. Les résultats correspondent à la ville indiquée sur les profils. La recherche accepte les différences de casse et d’accents. Elle ne calcule pas de rayon géographique.
+Configurer les événements du compte de plateforme vers `/api/payments/webhook` avec `checkout.session.completed`, `charge.refunded` et `charge.dispute.created`. Le serveur contrôle la signature, le montant et la session. Les remboursements et contestations ouvrent un ticket pour examen. Les traiter dans Stripe, en examinant notamment la récupération des fonds transférés et de la commission. Prévoir une procédure de rapprochement et de remboursement avant ouverture.
 
-La consultation des profils est ouverte sans compte. Pour envoyer une demande privée, le visiteur doit se connecter ou créer un compte. Pour apparaître dans l’annuaire, un membre sélectionne ses métiers dans son profil. Aucun professionnel fictif n’est ajouté automatiquement.
+Variables nécessaires
 
-## Confidentialité et modération
+| Variable | Utilisation |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | Clé secrète du compte de plateforme |
+| `STRIPE_WEBHOOK_SECRET` | Secret de signature du webhook de plateforme |
+| `PUBLIC_ORIGIN` | Origine publique HTTPS sans barre finale |
+| `RESEND_API_KEY` | Clé du service d’envoi des e-mails |
+| `MAIL_FROM` | Expéditeur autorisé et domaine vérifié chez le fournisseur |
+| `REQUEST_DB` | Chemin privé vers la base SQLite persistante |
 
-Les demandes publiques affichent le titre, la ville, le métier, la description et le nom affiché. Les demandes privées sont accessibles à leur auteur et au prestataire choisi. Les échanges et propositions sont réservés aux participants concernés. Les adresses e-mail ne sont pas affichées dans l’annuaire.
+Ne jamais placer de secrets dans Git ou dans le navigateur. `STRIPE_TEST_MODE=true` autorise une clé de test en environnement de préproduction. Utiliser une base et un environnement Stripe séparés pour les essais.
 
-Les mots de passe sont dérivés avec scrypt. Les sessions utilisent des jetons aléatoires stockés sous forme hachée et des cookies HttpOnly. Les requêtes d’écriture contrôlent leur origine. Le serveur limite la taille et la fréquence des requêtes.
+## Informations légales
 
-Depuis le serveur autorisé, consulter les signalements et masquer une demande ouverte si nécessaire.
+Copier `config/business.example.json` vers `config/business.json` et compléter les champs avec les informations validées par l’entreprise. Le fichier réel est ignoré par Git. Les valeurs SIREN et e-mail de l’exemple proviennent des informations communiquées et restent à confirmer. L’identité de la société, son siège, son responsable de publication et son hébergeur restent à renseigner.
+
+Les champs décrivent également le rôle de NOKTO, le classement, la modération, les réclamations, les conditions des utilisateurs et professionnels, les traitements de données et les transferts. Les pages légales utilisent ce fichier uniquement lorsqu’il est complet. La production refuse de démarrer sans cette configuration.
+
+Voir `docs/validation-juridique.md` pour la liste de vérification. La validation juridique et les durées réelles de conservation restent à la charge de l’exploitant.
+
+## Administration
+
+Exécuter ces commandes uniquement sur le serveur autorisé, avec accès à la base privée.
 
 ~~~sh
+npm run admin -- pending
+npm run admin -- approve IDENTIFIANT_MEMBRE
+npm run admin -- revoke IDENTIFIANT_MEMBRE
+npm run admin -- tickets
+npm run admin -- close IDENTIFIANT_TICKET
+npm run admin -- purge-expired
 npm run moderation -- reports
 npm run moderation -- hide IDENTIFIANT_DEMANDE
 npm run moderation -- restore IDENTIFIANT_DEMANDE
+npm run moderation -- reviews
+npm run moderation -- hide-review IDENTIFIANT_DEMANDE
+npm run moderation -- restore-review IDENTIFIANT_DEMANDE
 ~~~
 
-Les sorties peuvent contenir des informations privées. Restreindre l’accès au serveur et éviter de les envoyer dans des journaux publics.
-
-## Configuration de l’entreprise
-
-Copier `config/business.example.json` vers `config/business.json` et compléter les champs avec les informations validées par l’entreprise. Ce fichier est ignoré par Git. Les champs sont publiés sur les pages légales.
-
-| Champ | Contenu attendu |
-| --- | --- |
-| editor | Identité et coordonnées de l’éditeur |
-| director | Responsable de publication |
-| contact | Contact professionnel |
-| host | Identité et coordonnées de l’hébergeur |
-| privacyContact | Contact pour l’exercice des droits |
-| purposes | Finalités et bases légales retenues |
-| recipients | Destinataires et sous-traitants |
-| retention | Durées de conservation appliquées |
-| rights | Droits et modalités d’exercice |
-| authority | Autorité de réclamation compétente |
-
-En démonstration, les pages légales indiquent que les informations restent à compléter. Le mode production exige une configuration complète et une origine HTTPS.
+Vérifier les informations professionnelles et les qualifications requises avant approbation. Les demandes de droits, signalements et litiges nécessitent un traitement humain. Informer les personnes des décisions de modération. La purge intégrée supprime les sessions et jetons expirés. Prévoir un calendrier de suppression des autres données selon les durées validées.
 
 ## Déploiement
 
+L’application nécessite un serveur Node.js avec un disque persistant et un accès HTTPS. Un hébergement de fichiers statiques seul ne peut pas exécuter le serveur.
+
 ~~~sh
-NODE_ENV=production PUBLIC_ORIGIN=https://nokto.pro HOST=0.0.0.0 PORT=3000 npm start
+docker build -t nokto .
+docker run --env-file .env -p 3000:3000 \
+  -v nokto-data:/app/data \
+  -v "$PWD/config/business.json:/app/config/business.json:ro" nokto
 ~~~
 
-Utiliser un hébergement Node avec stockage persistant et un mandataire HTTPS. `PUBLIC_ORIGIN` doit correspondre exactement à l’origine publique, sans barre finale. `REQUEST_DB` permet de choisir le chemin de la base. Placer ce fichier dans un répertoire privé hors de `public/` et restreindre les accès.
+Configurer le mandataire HTTPS et les secrets chez l’hébergeur. Le processus du conteneur doit pouvoir lire le fichier de configuration monté. Prévoir sauvegardes chiffrées, restauration testée, supervision et protection réseau. Le limiteur utilise l’adresse du pair réseau et doit être adapté à l’infrastructure du mandataire. Pour plusieurs instances ou un trafic important, prévoir une base et une limitation distribuées.
 
-Prévoir des sauvegardes chiffrées, une procédure de restauration et une politique de suppression des données. Le limiteur utilise l’adresse du pair réseau. Derrière un mandataire, plusieurs visiteurs peuvent partager le même quota. Configurer une protection adaptée chez l’hébergeur.
+Avant de modifier le domaine, sauvegarder le site existant et tester en préproduction les parcours de paiement, d’envoi d’e-mails, de remboursement et de restauration.
 
-## Avant ouverture au public
+## Sécurité et limites
 
-Cette version constitue un prototype fonctionnel. Faire valider les règles de la plateforme, les textes légaux et les obligations propres aux métiers réglementés. Prévoir la vérification des e-mails, la récupération des comptes, la vérification éventuelle des professionnels, une modération suivie et une procédure de suppression des comptes. Une revue de sécurité et des tests de charge restent nécessaires. Aucun envoi d’e-mail automatique n’est configuré.
+Les mots de passe utilisent scrypt, les sessions et jetons sont stockés sous forme hachée et les cookies sont HttpOnly. Les requêtes d’écriture contrôlent leur origine. Les données privées restent accessibles aux participants autorisés.
 
-Sauvegarder le site existant et préparer un retour arrière avant de changer son hébergement ou son domaine.
+La vérification des professionnels est manuelle. L’application ne contrôle pas automatiquement les qualifications ou assurances des métiers réglementés. La validation juridique des textes, les procédures de litige et de remboursement, les obligations de facturation et une revue de sécurité restent nécessaires avant ouverture au public.
+
+Cette application est autonome. Elle ne modifie pas automatiquement le site déjà hébergé sur nokto.pro.

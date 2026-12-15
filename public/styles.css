@@ -213,3 +213,8 @@ dialog::backdrop { background: #20133180; }
   .hero-search { align-items: stretch; flex-direction: column; }
   .hero-search > div { flex: auto; }
 }
+.verification-banner { background: #fff3d4; color: #59400e; padding: 10px 0; }
+.verification-banner .wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#modal-status.success { color: #27623e; }
+.check-field { display: flex; align-items: flex-start; gap: 8px; }
+.stack .check-field input { width: auto; margin: 4px 0 0; flex: 0 0 auto; accent-color: var(--purple); }

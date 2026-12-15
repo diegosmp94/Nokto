@@ -1,11 +1,18 @@
 import { createApp } from './app.mjs';
 import { loadBusiness } from './config.mjs';
+import { createMailer } from './mail.mjs';
 
 const production = process.env.NODE_ENV === 'production';
 const origin = process.env.PUBLIC_ORIGIN || '';
+if (production && (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET)) {
+  throw new Error('Production requires STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.');
+}
+if (production && !/^sk_live_/.test(process.env.STRIPE_SECRET_KEY) && process.env.STRIPE_TEST_MODE !== 'true') {
+  throw new Error('Use a live Stripe key for production or explicitly set STRIPE_TEST_MODE=true for staging.');
+}
 const server = await createApp({
-  business: loadBusiness(), origin, production,
-  dbPath: process.env.REQUEST_DB || undefined
+  business:loadBusiness(), origin, production, mailer:createMailer({ production }),
+  allowIndividuals:true, requireApproval:production, dbPath:process.env.REQUEST_DB || undefined
 });
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '127.0.0.1';
