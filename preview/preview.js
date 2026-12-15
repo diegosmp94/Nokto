@@ -49,7 +49,14 @@ function requestDemo(p) {
 for (const cat of categories) {
   const opt = node('option',cat); opt.value = cat; $('#trade').append(opt);
   const card = node('button','','category-card'); card.type = 'button';
-  card.append(node('span','✦','category-icon preview-icon'),node('span',cat),node('span','↗','category-arrow'));
+  const icon = node('span','','category-icon');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',window.NOKTO_ICONS[cat] || 'M4 12h16'); svg.append(path); icon.append(svg);
+  const copy = node('span','','category-copy');
+  copy.append(node('strong',cat),node('span',window.NOKTO_CATEGORY_DETAILS[cat] || ''));
+  card.append(icon,copy,node('span','↗','category-arrow'));
   card.addEventListener('click',() => search(cat,'')); $('#categories').append(card);
 }
 $('#search').addEventListener('submit',e => { e.preventDefault(); search($('#trade').value,$('#city').value.trim()); });
