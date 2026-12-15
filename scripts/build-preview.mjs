@@ -1,8 +1,10 @@
-import { mkdir, rm, copyFile, cp } from 'node:fs/promises';
+import { mkdir, rm, copyFile, cp, readFile, writeFile } from 'node:fs/promises';
 const dist = new URL('../dist/', import.meta.url);
 await rm(dist, { recursive:true, force:true });
 await mkdir(dist, { recursive:true });
-for (const file of ['index.html','preview.css','preview.js']) {
+const html = await readFile(new URL('../preview/index.html', import.meta.url), 'utf8');
+await writeFile(new URL('index.html', dist), html.replaceAll('../public/', ''));
+for (const file of ['preview.css','preview.js']) {
   await copyFile(new URL('../preview/' + file, import.meta.url), new URL(file, dist));
 }
 for (const file of ['styles.css','design.css','category-icons.js']) {
