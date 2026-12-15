@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr" data-mode="demo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#251b40">
+  <title>Mon espace — NOKTO</title>
+  <link rel="icon" href="../public/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../public/workspace.css">
+  <script src="./workspace-demo.js" defer></script>
+  <script src="../public/workspace.js" defer></script>
+</head>
+<body>
+  <div id="ws-demo" class="ws-demo" hidden>Démonstration · Données fictives · Aucun paiement réel</div>
+  <div class="ws-shell">
+    <aside class="ws-sidebar" id="ws-sidebar">
+      <a class="ws-brand" href="./index.html"><img src="../public/assets/mark.svg" width="38" height="38" alt=""> NOKTO</a>
+      <p class="ws-caption">Espace membre</p>
+      <div class="ws-role" aria-label="Choisir un espace">
+        <button data-role="client" aria-pressed="true">Particulier</button>
+        <button data-role="provider" aria-pressed="false">Prestataire</button>
+      </div>
+      <nav id="ws-nav" aria-label="Navigation de l’espace"></nav>
+      <div class="ws-person"><span id="ws-avatar" class="ws-avatar">N</span><div><strong id="ws-name">Mon compte</strong><small id="ws-city"></small></div></div>
+    </aside>
+    <div class="ws-main">
+      <header class="ws-top">
+        <button id="ws-menu" class="ws-outline ws-menu" aria-expanded="false" aria-controls="ws-sidebar">Menu</button>
+        <span id="ws-crumb">Mon espace</span>
+        <a class="ws-outline" href="./index.html">Retour au site</a>
+      </header>
+      <main id="ws-content" class="ws-content" tabindex="-1">
+        <p id="ws-status" role="status">Chargement de votre espace…</p>
+        <div id="ws-page" hidden></div>
+      </main>
+    </div>
+  </div>
+  <dialog id="ws-dialog"><div class="ws-dialog-head"><h2 id="ws-dialog-title"></h2><button id="ws-close" class="ws-outline" aria-label="Fermer">×</button></div><div id="ws-dialog-body"></div></dialog>
+</body>
+</html>

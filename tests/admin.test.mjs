@@ -42,6 +42,7 @@ test('console administrateur, contrôle des droits et journal', async () => {
     await access('grant','Admin@example.org');
     assert.equal((await call('/admin/session',{cookie:admin.cookie})).data.eligible,true);
     assert.equal((await call('/admin/overview',{cookie:admin.cookie})).status,403);
+    assert.equal((await call('/admin/performance',{cookie:client.cookie})).status,403);
     assert.equal((await post('/admin/elevate',{password:'incorrect'},admin.cookie)).status,401);
     const elevated=await post('/admin/elevate',{password},admin.cookie);
     assert.equal(elevated.status,200);
@@ -50,6 +51,13 @@ test('console administrateur, contrôle des droits et journal', async () => {
     const overview=await call('/admin/overview',{cookie});
     assert.equal(overview.status,200); assert.equal(overview.data.pendingProviders,1);
     assert.equal(overview.data.series.length,14);
+    const performance=await call('/admin/performance?minutes=60',{cookie});
+    assert.equal(performance.status,200); assert.equal(performance.data.technical.series.length,60);
+    assert.equal(performance.data.business.total,0);
+    assert.equal((await post('/telemetry',{page:'Accueil',load:400,lcp:950,cls:.02})).status,200);
+    assert.equal((await post('/telemetry',{page:'inconnue',load:400})).status,400);
+    const measured=await call('/admin/performance',{cookie});
+    assert.equal(measured.data.technical.browser[0].lcp.p75,950);
     for (const section of ['providers','members','jobs','reports','reviews','tickets','payments','audit']) {
       const r=await call('/admin/list?section='+section,{cookie});
       assert.equal(r.status,200,section); assert.ok(Array.isArray(r.data.items));
@@ -67,6 +75,18 @@ test('console administrateur, contrôle des droits et journal', async () => {
     assert.equal(restored.status,200);
     const job=await post('/jobs',{category:'Plomberie',city:'Paris',title:'Changer un robinet',description:'Remplacer un robinet de cuisine.'},restored.cookie);
     assert.equal(job.status,201);
+    const workspace=await call('/workspace',{cookie:provider.cookie});
+    assert.equal(workspace.status,200);
+    assert.ok(workspace.data.opportunities.some(j=>j.id===job.data.id));
+    assert.equal((await call('/workspace')).status,401);
+    assert.equal((await post('/jobs/'+job.data.id+'/offers',{price:100,message:'Disponible demain pour intervenir.'},provider.cookie)).status,201);
+    const afterOffer=await call('/workspace',{cookie:provider.cookie});
+    assert.equal(afterOffer.data.providerStats.sent,1);
+    assert.equal(afterOffer.data.opportunities.some(j=>j.id===job.data.id),false);
+    const metrics=await call('/admin/performance',{cookie});
+    assert.equal(metrics.data.business.total,1);
+    assert.equal(metrics.data.business.answered,1);
+    assert.ok(metrics.data.technical.requests>0);
     assert.equal((await action('hide-job',job.data.id)).status,200);
     assert.equal((await action('restore-job',job.data.id)).status,200);
     assert.equal((await post('/support',{email:'client@example.org',category:'aide',body:'Question de test pour assistance.'})).status,201);

@@ -32,6 +32,20 @@
     if (route === 'elevate' && method === 'POST') { elevated = true; return {ok:true}; }
     if (!elevated) throw new Error('Console verrouillée.');
     if (route === 'lock' && method === 'POST') { elevated = false; return {ok:true}; }
+    if (route === 'performance') {
+      const minutes=Number(url.searchParams.get('minutes')) === 60 ? 60 : 15;
+      const series=Array.from({length:minutes},(_,i) => ({
+        time:new Date(Math.floor(Date.now()/60000)*60000-(minutes-1-i)*60000).toISOString(),
+        requests:12+(i*7%19),errors:0,p50:35+(i*3%18),p95:72+(i*13%65)
+      }));
+      return {technical:{minutes,requests:series.reduce((n,x) => n+x.requests,0),errors:0,p50:43,p95:112,
+        runtime:{heapPercent:43,heapMB:52,rssMB:124,loopP95:22,loopUtilization:18},alerts:[],series,
+        browser:['Accueil','Espace membre'].map((page,i)=>({page,visits:32-i*12,load:{p75:540+i*90},
+          lcp:{p75:820+i*120},cls:{p75:.035+i*.01},interaction:{p75:64+i*16}})),
+        byRoute:[{route:'Annuaire',requests:140,p95:92,errors:0},{route:'Demandes',requests:95,p95:112,errors:0}]},
+        business:{days:30,total:12,assigned:8,completed:6,answered:10,firstResponseMinutes:24,
+          reviewCount:5,averageRating:4.8,paid:6,volume:144000,fees:14400}};
+    }
     if (route === 'overview') {
       const counts = [2,3,1,4,3,6,5,3,7,5,8,6,9,7];
       return {members:members.filter(m => !m.suspended_at).length,openJobs:jobs.filter(j => j.status === 'open').length,

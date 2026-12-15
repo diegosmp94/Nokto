@@ -4,7 +4,7 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const validId = value => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
-export function createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle }) {
+export function createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle, performance }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS admin_members (
       member_id TEXT PRIMARY KEY REFERENCES members(id), granted_at TEXT NOT NULL
@@ -74,6 +74,24 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
       recent:all('SELECT id,title,category,city,status,created_at FROM jobs WHERE recipient_id IS NULL ORDER BY created_at DESC LIMIT 5')
     };
   }
+  function businessPerformance() {
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const jobs = one(`SELECT count(*) AS total,
+      sum(CASE WHEN status IN ('assigned','completed') THEN 1 ELSE 0 END) AS assigned,
+      sum(CASE WHEN status='completed' THEN 1 ELSE 0 END) AS completed
+      FROM jobs WHERE created_at>=? AND recipient_id IS NULL`, since);
+    const response = one(`SELECT count(*) AS answered,avg((julianday(first_offer)-julianday(created_at))*1440) AS minutes
+      FROM (SELECT j.created_at, min(o.created_at) AS first_offer FROM jobs j JOIN offers o ON o.job_id=j.id
+      WHERE j.created_at>=? AND j.recipient_id IS NULL GROUP BY j.id)`, since);
+    const ratings = one(`SELECT count(*) AS count,avg(r.rating) AS average FROM reviews r JOIN jobs j ON j.id=r.job_id
+      WHERE j.created_at>=? AND j.recipient_id IS NULL AND r.hidden=0`, since);
+    const paid = one(`SELECT count(*) AS count,coalesce(sum(p.amount),0) AS volume,coalesce(sum(p.fee),0) AS fees
+      FROM payment_orders p JOIN jobs j ON j.id=p.job_id WHERE j.created_at>=? AND j.recipient_id IS NULL AND p.status='paid'`, since);
+    return {days:30,total:jobs.total,assigned:jobs.assigned || 0,completed:jobs.completed || 0,
+      answered:response.answered,firstResponseMinutes:response.minutes === null ? null : Math.max(0,Math.round(response.minutes)),
+      reviewCount:ratings.count,averageRating:ratings.average === null ? null : Math.round(ratings.average*10)/10,
+      paid:paid.count,volume:paid.volume,fees:paid.fees};
+  }
   function change(actor, input) {
     const { action, targetId } = input;
     const reason = typeof input.reason === 'string' ? input.reason.trim().slice(0,500) : '';
@@ -132,6 +150,9 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
       await readJson(req); revoke(actor.id); clear(res); return { ok:true };
     }
     if (req.method === 'GET' && path === '/api/admin/overview') return overview();
+    if (req.method === 'GET' && path === '/api/admin/performance') {
+      return { technical:performance.summarize(Number(url.searchParams.get('minutes'))), business:businessPerformance() };
+    }
     if (req.method === 'GET' && path === '/api/admin/list') {
       const section = url.searchParams.get('section');
       if (!Object.hasOwn(sections, section)) throw fail(400, 'Section inconnue.');

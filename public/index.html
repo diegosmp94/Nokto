@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/design.css">
   <script src="/category-icons.js" defer></script>
+  <script src="/telemetry.js" defer></script>
   <script src="/app.js" defer></script>
   <title>NOKTO — Services et métiers de proximité</title>
 </head>
@@ -22,12 +23,16 @@
         <a href="#metiers">Métiers</a>
         <a href="#demandes">Demandes</a>
         <a href="#prestataires">Prestataires</a>
+        <a href="#espaces">Espaces</a>
         <a href="#fonctionnement">Comment ça marche</a>
         <button id="account-button" class="button secondary small">Se connecter</button>
         <button id="post-button" class="button small">Publier une demande <span aria-hidden="true">↗</span></button>
       </nav>
     </div>
   </header>
+  <div id="workspace-return" class="verification-banner" hidden>
+    <div class="wrap"><a id="workspace-return-link" class="button secondary small" href="/espace.html">← Retour à mon espace</a></div>
+  </div>
   <div id="verification-banner" class="verification-banner" hidden>
     <div class="wrap"><span id="verification-message">Votre adresse e-mail doit être vérifiée pour utiliser votre espace.</span> <button id="verify-button" class="button secondary small">Vérifier mon adresse</button></div>
   </div>
@@ -98,9 +103,16 @@
         <li><span>03</span><h3>Choisissez et évaluez</h3><p>Échangez en privé, sélectionnez une proposition puis laissez un avis après la prestation.</p></li>
       </ol>
     </section>
+    <section id="espaces" class="section listings"><div class="wrap">
+      <div class="section-heading"><div><p class="eyebrow">Espaces NOKTO</p><h2>Choisissez votre espace</h2></div><p>Un même compte permet de publier des demandes et de proposer ses services.</p></div>
+      <div class="role-cards">
+        <article class="role-card"><span class="tag">Particulier</span><h3>Gérer mes projets</h3><p>Publiez vos besoins, comparez les devis et suivez vos échanges.</p><a class="button secondary small" href="/espace.html#client/home">Espace particulier</a></article>
+        <article class="role-card"><span class="tag">Prestataire</span><h3>Développer mon activité</h3><p>Découvrez les demandes adaptées à vos métiers et suivez vos propositions.</p><a class="button secondary small" href="/espace.html#provider/home">Espace prestataire</a></article>
+      </div>
+    </div></section>
     <section id="dashboard" class="section listings" hidden><div class="wrap">
       <div class="section-heading"><div><p class="eyebrow">Espace membre</p><h2>Mon tableau de bord</h2></div>
-      <div class="actions"><a id="admin-link" class="button small" href="/admin.html" hidden>Administration</a><button id="profile-button" class="button secondary small">Modifier mon profil</button><button id="logout" class="button secondary small">Déconnexion</button></div></div>
+      <div class="actions"><a class="button small" href="/espace.html">Ouvrir mon espace</a><a id="admin-link" class="button small" href="/admin.html" hidden>Administration</a><button id="profile-button" class="button secondary small">Modifier mon profil</button><button id="logout" class="button secondary small">Déconnexion</button></div></div>
       <div class="member-stats" aria-label="Résumé de mon activité">
         <div><strong id="count-jobs">0</strong><span>Mes demandes</span></div>
         <div><strong id="count-incoming">0</strong><span>Demandes reçues</span></div>

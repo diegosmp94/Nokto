@@ -58,6 +58,18 @@ Voir `docs/validation-juridique.md` pour la liste de vérification. La validatio
 
 La console se trouve à `/admin.html`. Elle propose un tableau de bord, les profils professionnels, les membres, les demandes publiques, les signalements, les avis, l’assistance, les paiements et le journal des décisions. Les actions de modération demandent un motif. Les paiements sont consultables dans la console. Les remboursements et contestations se traitent dans Stripe.
 
+### Performance
+
+La rubrique Performance présente des mesures API sur 15 ou 60 minutes, les erreurs 5xx, les latences p50 et p95, la mémoire et la boucle événementielle. Les mesures navigateur couvrent le chargement, le LCP, les décalages visuels et la durée maximale des interactions observées. Les valeurs sont présentées au 75e percentile des échantillons disponibles. La mesure des interactions est indicative et ne constitue pas un calcul complet de l’INP.
+
+Les indicateurs métier portent sur les demandes publiques créées dans les 30 derniers jours. Ils incluent les devis, les attributions, le délai moyen jusqu’au premier devis, les avis visibles et les commissions des paiements confirmés de cette cohorte.
+
+Les mesures techniques sont agrégées en mémoire par minute et par catégorie de service. Les percentiles utilisent au maximum 256 échantillons par minute, service et mesure. Les mesures disparaissent au redémarrage et restent propres à chaque instance. Les alertes affichées sont des seuils indicatifs, sans notification externe. Les mesures navigateur sont envoyées à NOKTO à la sortie de page, sans cookie ni identifiant applicatif, avec respect de DNT et GPC lorsqu’ils sont signalés. Les navigateurs peuvent omettre certaines mesures. Faire valider ce traitement et son information dans le cadre de la politique de confidentialité avant la mise en production.
+
+### Espaces membres
+
+`/espace.html` propose une vue particulier et une vue prestataire. La première regroupe les demandes et devis reçus. La seconde présente les opportunités publiques correspondant aux métiers du compte, les demandes privées reçues, les propositions envoyées et les évaluations. Les actions passent par les parcours existants de publication, messagerie et paiement.
+
 Créer et vérifier d’abord le compte du responsable sur le site. Sur le serveur autorisé, avec accès à la base privée, attribuer ou retirer le droit administrateur.
 
 ~~~sh
@@ -111,7 +123,7 @@ Cette application est autonome. Elle ne modifie pas automatiquement le site déj
 
 ## Aperçu GitHub Pages
 
-Le workflow `.github/workflows/pages.yml` construit un aperçu statique avec des profils fictifs. La console de démonstration est accessible depuis l’accueil ou `/admin.html`. Les décisions simulées et les demandes de démonstration sont conservées en mémoire pendant la visite. Il ne contient aucun compte réel et n’envoie aucune demande ni aucun paiement.
+Le workflow `.github/workflows/pages.yml` construit un aperçu statique avec des profils fictifs. La console de démonstration est accessible depuis l’accueil ou `/admin.html`, et les deux espaces membres depuis `/espace.html`. Les décisions simulées et les demandes de démonstration sont conservées en mémoire pendant la visite. Il ne contient aucun compte réel et n’envoie aucune demande ni aucun paiement.
 
 Dans **Settings → Pages → Build and deployment → Source**, choisir **GitHub Actions**. Puis lancer **Actions → Publier l’aperçu NOKTO → Run workflow** sur `main` si le premier lancement a précédé l’activation de Pages. GitHub fournit l’adresse dans le résultat du déploiement.
 

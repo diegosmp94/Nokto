@@ -170,7 +170,7 @@ function auth(register) {
     modal.close();
     if (!me.verified) { verificationPrompt(); return; }
     if (me.termsAccepted === false) { termsPrompt(next || (() => dashboard())); return; }
-    if (next) next(); else await dashboard();
+    if (next) next(); else location.assign('/espace.html');
   });
   openModal(register ? 'Créer un compte' : 'Se connecter', form,
     el('p', { class:'switch' }, register ? 'Déjà membre ? ' : 'Nouveau sur NOKTO ? ',
@@ -469,7 +469,10 @@ function renderCategories() {
 }
 $('#close-modal').addEventListener('click', () => { afterLogin = null; modal.close(); });
 modal.addEventListener('cancel', () => { afterLogin = null; });
-$('#account-button').addEventListener('click', () => me ? dashboard() : auth(false));
+$('#account-button').addEventListener('click', () => {
+  if (me?.verified && me.termsAccepted !== false) location.assign('/espace.html');
+  else if (me) dashboard(); else auth(false);
+});
 $('#verify-button').addEventListener('click', () => me?.verified ? termsPrompt() : verificationPrompt());
 $('#payment-account-button').addEventListener('click', async () => {
   try {
@@ -534,6 +537,29 @@ $('#navigation').addEventListener('click', (event) => {
     categories = cats; me = current.member; legalConfigured = legal.configured; settings = options;
     renderCategories(); updateAccount(); restoreProviderSearch(); await Promise.all([loadJobs(), updateNotifications()]);
     if (new URLSearchParams(location.search).has('paiement') && me?.verified) await dashboard();
+    const params=new URLSearchParams(location.search), intent=params.get('action'), id=params.get('id');
+    const space=params.get('space');
+    if (intent !== 'signin' && ['client','provider'].includes(space)) {
+      $('#workspace-return').hidden=false;
+      $('#workspace-return-link').href='/espace.html#' + space + '/home';
+    }
+    const validId=typeof id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id);
+    if (intent === 'signin') {
+      const destination='/espace.html' + (['client','provider'].includes(space) ? '#' + space + '/home' : '');
+      if (me?.verified && me.termsAccepted !== false) location.replace(destination);
+      else if (me) dashboard();
+      else { afterLogin=() => location.assign(destination); auth(false); }
+    }
+    else if (intent === 'publish') needLogin(() => postJob());
+    else if (intent === 'job' && validId) needLogin(() => showJob(id));
+    else if (intent === 'offer' && validId) needLogin(() => thread(id));
+    else if (intent === 'profile') needLogin(editProfile);
+    else if (intent === 'notifications') needLogin(() => $('#notifications-button').click());
+    else if (intent === 'payment') needLogin(() => $('#payment-account-button').click());
+    else if (intent === 'logout') needLogin(() => { if (confirm('Se déconnecter de NOKTO ?')) $('#logout').click(); });
+    else if (intent === 'activity') needLogin(async () => {
+      await dashboard(); const tab=params.get('tab'); if (['jobs','incoming','offers'].includes(tab)) selectMemberTab(tab);
+    });
   } catch (error) { $('#list-status').textContent = error.message; }
 })();
 setInterval(() => { if (!document.hidden) updateNotifications(); }, 60000);

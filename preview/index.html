@@ -19,7 +19,8 @@
     <button class="menu-toggle" id="menu" aria-expanded="false">Menu</button>
     <nav id="nav" aria-label="Navigation principale">
       <a href="#metiers">Métiers</a><a href="#demandes">Demandes</a><a href="#prestataires">Prestataires</a><a href="#fonctionnement">Comment ça marche</a>
-      <button class="button secondary small" id="demo-account">Espace démo</button>
+      <a class="button secondary small" href="./espace.html#client/home">Espace particulier</a>
+      <a class="button secondary small" href="./espace.html#provider/home">Espace prestataire</a>
       <a class="button secondary small" href="./admin.html">Administration démo</a>
       <button class="button small" id="publish">Publier une demande</button>
     </nav>
@@ -60,6 +61,13 @@
       <li><span>02</span><h3>Recevez des propositions</h3><p>Comparez les devis et les profils.</p></li>
       <li><span>03</span><h3>Choisissez et évaluez</h3><p>Sélectionnez un devis puis laissez un avis après la prestation.</p></li></ol>
     </section>
+    <section class="section listings" id="espaces"><div class="wrap">
+      <div class="section-heading"><div><p class="eyebrow">Espaces NOKTO</p><h2>Choisissez votre espace</h2></div><p>Explorez les deux interfaces de démonstration.</p></div>
+      <div class="role-cards">
+        <article class="role-card"><span class="tag">Particulier</span><h3>Gérer mes projets</h3><p>Publiez vos besoins et comparez les devis.</p><a class="button secondary small" href="./espace.html#client/home">Espace particulier</a></article>
+        <article class="role-card"><span class="tag">Prestataire</span><h3>Développer mon activité</h3><p>Découvrez les opportunités et suivez vos propositions.</p><a class="button secondary small" href="./espace.html#provider/home">Espace prestataire</a></article>
+      </div>
+    </div></section>
   </main>
   <footer class="footer"><div class="wrap footer-inner"><strong>NOKTO</strong><p>Aperçu de démonstration · Sans données réelles</p></div></footer>
   <dialog id="dialog"><div class="modal-head"><h2 id="dialog-title"></h2><button class="close" id="close" aria-label="Fermer">×</button></div><div id="dialog-content"></div></dialog>

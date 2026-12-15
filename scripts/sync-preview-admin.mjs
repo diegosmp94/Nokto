@@ -1,9 +1,20 @@
 import { readFile, writeFile } from 'node:fs/promises';
 const source = await readFile(new URL('../public/admin.html', import.meta.url), 'utf8');
 const preview = source.replace('data-mode="live"', 'data-mode="demo"')
+  .replace('  <script src="/telemetry.js" defer></script>\n','')
   .replaceAll('./assets/', '../public/assets/')
   .replace('href="./admin.css"', 'href="../public/admin.css"')
   .replaceAll('href="./"', 'href="./index.html"')
   .replace('<script src="./admin.js" defer></script>',
     '<script src="./admin-demo.js" defer></script>\n  <script src="../public/admin.js" defer></script>');
 await writeFile(new URL('../preview/admin.html', import.meta.url), preview);
+const workspace = await readFile(new URL('../public/espace.html', import.meta.url), 'utf8');
+const workspacePreview = workspace.replace('data-mode="live"', 'data-mode="demo"')
+  .replace('  <script src="/telemetry.js" defer></script>\n','')
+  .replaceAll('href="/"','href="./index.html"')
+  .replaceAll('href="/assets/','href="../public/assets/')
+  .replaceAll('src="/assets/','src="../public/assets/')
+  .replace('href="/workspace.css"','href="../public/workspace.css"')
+  .replace('<script src="/workspace.js" defer></script>',
+    '<script src="./workspace-demo.js" defer></script>\n  <script src="../public/workspace.js" defer></script>');
+await writeFile(new URL('../preview/espace.html', import.meta.url), workspacePreview);

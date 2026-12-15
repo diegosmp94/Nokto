@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createMailer } from './mail.mjs';
 import { createPayments } from './payments.mjs';
 import { createAdminApi } from './admin-api.mjs';
+import { createPerformance } from './performance.mjs';
 
 const scrypt = promisify(scryptCallback);
 export const categories = [
@@ -156,7 +157,8 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
     run('INSERT INTO notifications VALUES (?,?,?,?,NULL)', id(), memberId, body, now());
   }
   const payments = createPayments({ db, origin:origin || 'http://127.0.0.1:3000', notify, ...paymentOptions });
-  const admin = createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle });
+  const performance = createPerformance();
+  const admin = createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle, performance });
   const limits = new Map();
   function throttle(req, key, max) {
     const t = Date.now(), bucketKey = (req.socket.remoteAddress || 'unknown') + ':' + key;
@@ -216,6 +218,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
     try {
       const url = new URL(req.url, 'http://localhost');
       const path = url.pathname;
+      performance.observe(req, res, path);
       if (req.method === 'GET' && path === '/healthz') return send(200, { ok:true });
       if (req.method === 'POST' && path === '/api/payments/webhook') return send(200, await payments.webhook(req));
       if (path.startsWith('/api/')) {
@@ -225,6 +228,11 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           if (['/api/login','/api/register','/api/forgot','/api/verify','/api/reset','/api/resend-verification'].includes(path)) throttle(req, 'auth', 20);
         }
         if (path.startsWith('/api/admin/')) return send(200, await admin.handle(req, res, url));
+        if (req.method === 'POST' && path === '/api/telemetry') {
+          throttle(req,'telemetry',120);
+          if (!performance.recordBrowser(await readJson(req))) throw fail(400,'Mesure invalide.');
+          return send(200,{ok:true});
+        }
         if (req.method === 'GET' && path === '/api/legal') return send(200, { configured: Boolean(business), ...(business || {}) });
         if (req.method === 'GET' && path === '/api/categories') return send(200, categories);
         if (req.method === 'GET' && path === '/api/settings') return send(200, { allowIndividuals, requireApproval, paymentsEnabled:payments.enabled, commissionPercent:10 });
@@ -451,6 +459,24 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           notify(job.owner_id, 'Nouvelle proposition pour : ' + job.title);
           return send(201, { id: offerId });
         }
+        if (req.method === 'GET' && path === '/api/workspace') {
+          const m = requireMember(req);
+          const trades = JSON.parse(m.trades);
+          const canOffer = (allowIndividuals || m.kind === 'professionnel') &&
+            (!requireApproval || m.kind !== 'professionnel' || m.professional_status === 'approved');
+          const opportunities = canOffer && trades.length ? query(`SELECT j.id,j.category,j.city,j.title,j.description,j.created_at
+            FROM jobs j WHERE j.status='open' AND j.recipient_id IS NULL AND j.owner_id!=?
+            AND j.category IN (SELECT value FROM json_each(?))
+            AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.job_id=j.id AND o.member_id=?)
+            ORDER BY CASE WHEN search_text(j.city)=search_text(?) THEN 0 ELSE 1 END,j.created_at DESC LIMIT 50`,
+            m.id,m.trades,m.id,m.city) : [];
+          const offers = one(`SELECT count(*) AS sent,
+            coalesce(sum(CASE WHEN j.selected_offer=o.id THEN 1 ELSE 0 END),0) AS accepted,
+            coalesce(sum(CASE WHEN j.selected_offer=o.id AND j.status='completed' THEN 1 ELSE 0 END),0) AS completed
+            FROM offers o JOIN jobs j ON j.id=o.job_id WHERE o.member_id=?`,m.id);
+          const rating = one('SELECT count(*) AS count,avg(rating) AS average FROM reviews WHERE provider_id=? AND hidden=0',m.id);
+          return send(200,{canOffer,opportunities,providerStats:{...offers,reviewCount:rating.count,rating:rating.average}});
+        }
         if (req.method === 'GET' && path === '/api/dashboard') {
           const m = requireMember(req);
           const jobs = query('SELECT j.id,j.category,j.city,j.title,j.description,j.status,j.selected_offer,j.created_at,p.status AS payment_status,r.job_id AS reviewed FROM jobs j LEFT JOIN payment_orders p ON p.job_id=j.id LEFT JOIN reviews r ON r.job_id=j.id WHERE j.owner_id=? ORDER BY j.created_at DESC', m.id);
@@ -537,6 +563,6 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
       else res.end();
     }
   });
-  server.on('close', () => db.close());
+  server.on('close', () => { performance.close(); db.close(); });
   return server;
 }

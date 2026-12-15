@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createPerformance } from '../server/performance.mjs';
+
+test('mesures agrégées, fenêtres bornées et alertes', () => {
+  let time=Date.UTC(2026,11,15,12);
+  const p=createPerformance({clock:()=>time,runtime:false});
+  p.record('/assets/secret',5,200);
+  for (let i=0;i<20;i++) p.record('/api/jobs/12345678-1234-1234-1234-123456789012',i===19?1200:800,i===19?500:200);
+  const first=p.summarize(15);
+  assert.equal(first.requests,20);
+  assert.equal(first.errors,1);
+  assert.equal(first.p95,800);
+  assert.equal(first.series.length,15);
+  assert.equal(first.byRoute[0].route,'Demandes');
+  assert.equal(JSON.stringify(first).includes('12345678-1234'),false);
+  assert.equal(first.alerts.length,2);
+  assert.equal(p.recordBrowser({page:'Adresse privée',load:100}),false);
+  assert.equal(p.recordBrowser({page:'Accueil',load:350,lcp:1200,cls:.037,interaction:80,extra:'ignored'}),true);
+  const browser=p.summarize(15).browser[0];
+  assert.equal(browser.cls.p75,.037);
+  assert.equal(browser.lcp.p75,1200);
+  assert.equal(JSON.stringify(browser).includes('ignored'),false);
+  time+=16*60000;
+  assert.equal(p.summarize(15).requests,0);
+  assert.equal(p.summarize(60).requests,20);
+  time+=45*60000;
+  assert.equal(p.summarize(60).requests,0);
+  p.close();
+});

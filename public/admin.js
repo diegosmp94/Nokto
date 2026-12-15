@@ -3,6 +3,7 @@ const $ = s => document.querySelector(s);
 const demo = document.documentElement.dataset.mode === 'demo';
 const sections = {
   overview:{ label:'Vue générale', group:'Pilotage', icon:'overview', description:'Activité, demandes et points à traiter.' },
+  performance:{ label:'Performance', group:'Pilotage', icon:'history', description:'Santé technique et résultats de la place de marché.' },
   providers:{ label:'Prestataires', group:'Pilotage', icon:'shield', description:'Vérifiez les profils professionnels avant leur publication.', filters:['pending','approved','rejected'] },
   members:{ label:'Membres', group:'Pilotage', icon:'users', description:'Consultez les comptes et gérez les accès.' },
   jobs:{ label:'Demandes', group:'Activité', icon:'briefcase', description:'Suivez et modérez les demandes publiques.', filters:['open','assigned','completed','cancelled','hidden'] },
@@ -61,6 +62,7 @@ async function accountApi(path, body) {
   const result = await r.json(); if (!r.ok) throw new Error(result.error || 'Connexion impossible.'); return result;
 }
 let section = 'overview', gateMode = 'login', pendingAction = null, offset = 0, search = '', filter = '', request = 0, toastTimer;
+let performanceMinutes = 15;
 function toast(message) {
   const t = $('#toast'); t.textContent = message; t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; },3500);
@@ -151,7 +153,75 @@ function renderOverview(d) {
   if (!d.recent.length) recent.append(el('p','Aucune demande publique pour le moment.','empty'));
   else recent.append(table(['Demande','Métier','Ville','Statut'],d.recent.map(j => [j.title,j.category,j.city,pill(j.status)])));
   const link=button('Toutes les demandes',() => { location.hash='jobs'; },'outline more'); recent.append(link);
-  root.replaceChildren(stats,panels,recent);
+  const performanceLink=button('Ouvrir les indicateurs de performance',() => { location.hash='performance'; },'outline more');
+  root.replaceChildren(stats,panels,performanceLink,recent);
+}
+function renderPerformance(data) {
+  const t=data.technical, b=data.business, root=$('#page-content');
+  const toolbar=el('div','','performance-toolbar'), label=el('label','Fenêtre de mesure'), select=el('select');
+  for (const n of [15,60]) { const o=el('option',n + ' minutes'); o.value=String(n); select.append(o); }
+  select.value=String(performanceMinutes);
+  select.addEventListener('change',() => { performanceMinutes=Number(select.value); load(); });
+  label.append(select); toolbar.append(label,el('p','Actualisation automatique toutes les 30 secondes.'));
+  const health=el('section','','panel health-panel');
+  health.append(el('h2','État des capteurs'));
+  if (t.alerts.length) for (const a of t.alerts) health.append(el('p',a.label,'sensor-warning'));
+  else health.append(el('p',t.requests ? 'Aucun seuil d’alerte atteint sur les mesures disponibles.' : 'En attente de trafic API.','sensor-ok'));
+  const ms=v => v === null ? '—' : v + ' ms';
+  const rate=t.requests ? (100*t.errors/t.requests).toFixed(1) + ' %' : '—';
+  const metrics=el('div','','sensor-grid');
+  for (const [name,value,detail] of [
+    ['Requêtes API',t.requests,'Sur la fenêtre sélectionnée'],
+    ['Latence p95',ms(t.p95),'Médiane · ' + ms(t.p50)],
+    ['Erreurs serveur',rate,t.errors + ' réponses 5xx'],
+    ['Mémoire vive',t.runtime.rssMB + ' Mo','Tas JavaScript · ' + t.runtime.heapPercent + ' %'],
+    ['Boucle événementielle',ms(t.runtime.loopP95),'p95 depuis le démarrage'],
+    ['Utilisation de la boucle',t.runtime.loopUtilization === null ? '—' : t.runtime.loopUtilization + ' %','Depuis le démarrage']
+  ]) {
+    const card=el('div','','sensor-card'); card.append(el('span',name),el('strong',value),el('small',detail)); metrics.append(card);
+  }
+  const activity=el('section','','panel'), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  activity.append(el('h2','Latence API par minute'),el('p','p95 en millisecondes · échantillons bornés'));
+  svg.setAttribute('viewBox','0 0 560 160'); svg.setAttribute('class','chart'); svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','Latence p95 des requêtes API par minute');
+  const ns='http://www.w3.org/2000/svg', max=Math.max(1,...t.series.map(x => x.p95 || 0));
+  const shape=(tag,attrs,text) => { const n=document.createElementNS(ns,tag); for (const [k,v] of Object.entries(attrs)) n.setAttribute(k,String(v)); if (text != null) n.textContent=text; svg.append(n); return n; };
+  for (let i=0;i<4;i++) { const y=125-i*36; shape('line',{x1:38,y1:y,x2:552,y2:y,class:'gridline'}); shape('text',{x:0,y:y+4},String(Math.round(max*i/3))); }
+  const step=510/t.series.length;
+  t.series.forEach((v,i) => {
+    if (v.p95 !== null) {
+      const h=v.p95/max*108, bar=shape('rect',{x:40+i*step,y:125-h,width:Math.max(3,step-3),height:Math.max(1,h),rx:2,class:'bar'});
+      const title=document.createElementNS(ns,'title'); title.textContent=v.time.slice(11,16) + ' UTC · ' + ms(v.p95); bar.append(title);
+    }
+    if (i===0 || i===t.series.length-1 || i % Math.ceil(t.series.length/4)===0) shape('text',{x:40+i*step,y:150,'text-anchor':i===t.series.length-1?'end':'start'},v.time.slice(11,16));
+  });
+  activity.append(svg);
+  const business=el('section','','panel'), cards=el('div','','business-grid');
+  business.append(el('h2','Place de marché · 30 jours'),el('p','Demandes publiques créées sur la période.'));
+  const percent=(n,d) => d ? Math.round(n*100/d) + ' %' : '—';
+  for (const [name,value,detail] of [
+    ['Demandes avec devis',percent(b.answered,b.total),b.answered + ' sur ' + b.total],
+    ['Demandes attribuées',percent(b.assigned,b.total),b.assigned + ' attribuées ou terminées'],
+    ['Premier devis',b.firstResponseMinutes === null ? '—' : b.firstResponseMinutes + ' min','Délai moyen'],
+    ['Prestations terminées',b.completed,'Sur la période'],
+    ['Note moyenne',b.averageRating === null ? '—' : b.averageRating + '/5',b.reviewCount + ' avis visibles'],
+    ['Commission NOKTO',money(b.fees),money(b.volume) + ' de volume payé']
+  ]) {
+    const card=el('div','','sensor-card'); card.append(el('span',name),el('strong',value),el('small',detail)); cards.append(card);
+  }
+  business.append(cards);
+  const routes=el('section','','list-panel'); routes.append(el('h2','Mesures par service'));
+  routes.append(t.byRoute.length ? table(['Service','Requêtes','p95','Erreurs 5xx'],
+    t.byRoute.map(r => [r.route,r.requests,ms(r.p95),r.errors])) : el('p','Aucune requête mesurée.','empty'));
+  const browser=el('section','','list-panel');
+  browser.append(el('h2','Expérience navigateur'),el('p','75e percentile des visites mesurées sur la fenêtre sélectionnée.'));
+  const browserRows=(t.browser || []).map(r=>[r.page,r.visits,
+    ms(r.load.p75),ms(r.lcp.p75),r.cls.p75 === null ? '—' : r.cls.p75.toFixed(3),
+    ms(r.interaction.p75)]);
+  browser.append(browserRows.length ? table(['Page','Visites','Chargement','LCP','Décalage visuel','Interaction max.'],browserRows) :
+    el('p','Aucune mesure navigateur reçue sur cette période.','empty'));
+  browser.append(el('p','LCP mesure l’affichage du contenu principal. L’interaction maximale observée fournit une indication de réactivité.','fine'));
+  root.replaceChildren(toolbar,health,metrics,activity,browser,business,routes);
 }
 function table(headers, rows) {
   const wrap=el('div','','table-wrap'), t=el('table'), thead=el('thead'), tr=el('tr');
@@ -254,9 +324,10 @@ function renderList(data) {
 async function load() {
   const token=++request; $('#page-content').replaceChildren(el('p','Chargement…','empty'));
   try {
-    const data=await api(section === 'overview' ? 'overview' : 'list?' + new URLSearchParams({ section,q:search,status:filter,offset:String(offset) }));
+    const data=await api(section === 'overview' ? 'overview' : section === 'performance' ? 'performance?minutes=' + performanceMinutes :
+      'list?' + new URLSearchParams({ section,q:search,status:filter,offset:String(offset) }));
     if (token !== request) return;
-    if (section === 'overview') renderOverview(data); else renderList(data);
+    if (section === 'overview') renderOverview(data); else if (section === 'performance') renderPerformance(data); else renderList(data);
   } catch (e) {
     if (token !== request) return;
     $('#page-content').replaceChildren(el('p',e.message,'error'),button('Réessayer',load));
@@ -268,4 +339,8 @@ $('#lock').addEventListener('click',async () => {
   try { await api('lock','POST',{}); await session(); } catch (e) { toast(e.message); }
 });
 if (demo) $('#demo-notice').hidden=false;
+setInterval(() => {
+  if (section === 'performance' && !document.hidden && !$('#workspace').hidden &&
+    !$('#page-content').contains(document.activeElement)) load();
+},30000);
 session().catch(e => { gate(demo ? 'demo' : 'login'); $('#gate-error').textContent=e.message; });

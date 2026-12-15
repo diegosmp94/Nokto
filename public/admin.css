@@ -112,6 +112,18 @@ dialog::backdrop { background:#211b3277; }
 .details-list { display:grid; grid-template-columns:minmax(95px,1fr) minmax(0,1.5fr); gap:9px 14px; margin:14px 0 0; font-size:.9rem; }
 .details-list dt { color:var(--muted); font-weight:650; }
 .details-list dd { margin:0; overflow-wrap:anywhere; }
+.performance-toolbar { display:flex; flex-wrap:wrap; align-items:end; gap:12px 20px; margin-bottom:16px; }
+.performance-toolbar p,.panel > p { font-size:.84rem; }
+.health-panel { margin-bottom:14px; }
+.sensor-ok { color:#176746; margin-top:6px; }
+.sensor-warning { color:#92304c; margin-top:6px; }
+.sensor-grid,.business-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:14px 0; }
+.sensor-card { background:white; border:1px solid var(--line); border-radius:15px; padding:15px; min-width:0; }
+.sensor-card span,.sensor-card strong,.sensor-card small { display:block; }
+.sensor-card span,.sensor-card small { color:var(--muted); font-size:.8rem; }
+.sensor-card strong { color:var(--purple-dark); font-size:1.55rem; letter-spacing:-.04em; }
+#page-content > .panel,#page-content > .list-panel { margin-top:14px; }
+.business-grid .sensor-card { background:#faf8ff; }
 .toast { position:fixed; right:20px; bottom:20px; z-index:20; background:var(--side); color:white; border-radius:12px; padding:12px 17px; box-shadow:0 6px 20px #211b3233; }
 .mobile-toggle { display:none; }
 .more { margin-top:14px; }
@@ -132,4 +144,6 @@ dialog::backdrop { background:#211b3277; }
   .page-heading { flex-wrap:wrap; }
   .stat,.panel,.list-panel { padding:14px; border-radius:14px; }
   .stats { gap:9px; }
+  .sensor-grid,.business-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .sensor-card { padding:10px; }
 }

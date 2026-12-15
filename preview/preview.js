@@ -109,6 +109,5 @@ function publish() {
   dialog('Publier une demande · démo',node('p','Cette demande reste dans la démonstration.','demo-note'),form);
 }
 $('#publish').addEventListener('click',publish); $('#hero-publish').addEventListener('click',publish);
-$('#demo-account').addEventListener('click',() => memberDemo());
 $('#sample-job').addEventListener('click',() => dialog('Installer une cuisine à Créteil',node('p','Projet fictif · Installation de cuisine'),node('p','Le client souhaite remplacer les meubles et installer un nouveau plan de travail.'),button('Voir les prestataires',() => { $('#dialog').close(); search('Installation de cuisine','Créteil'); })));
 render();
