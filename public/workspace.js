@@ -26,6 +26,9 @@ function action(label,fn,primary=false) {
   const b=el('button',label,primary?'ws-primary':'ws-outline'); b.type='button'; b.addEventListener('click',fn); return b;
 }
 function link(label,actionName,params={},primary=false) {
+  if(actionName==='pricing') {
+    const a=el('a',label,primary?'ws-primary':'ws-outline'); a.href='./prix.html'; return a;
+  }
   if (demo) return action(label,() => demoAction(actionName,params),primary);
   const a=el('a',label,primary?'ws-primary':'ws-outline');
   a.href='/?' + new URLSearchParams({action:actionName,space:role,...params}); return a;
@@ -67,19 +70,47 @@ function card(title,tag,detail,buttons=[]) {
 }
 function jobCard(j) {
   return card(j.title,statuses[j.status] || j.category,j.category + ' · ' + j.city + ' · ' + date(j.created_at),
-    [link('Suivre la demande','activity',{tab:'jobs'})]);
+    [link('Suivre la demande','activity',{tab:'jobs'}),...(j.status==='open'?[link('Comparer les devis','compare',{id:j.id})]:[])]);
 }
 function incomingCard(j) {
   return card(j.title,'Demande privée',j.category + ' · ' + j.city,[link('Consulter','job',{id:j.id},true)]);
 }
 function opportunityCard(j) {
-  return card(j.title,j.category,j.city + ' · ' + date(j.created_at) + ' · ' + j.description.slice(0,125),
+  return card(j.title,j.category,j.city + ' · ' + date(j.created_at) +
+    (j.budget_max_cents ? ' · Budget partagé jusqu’à '+money(j.budget_max_cents) : '') +
+    (j.urgency==='urgent'?' · Urgent':'') + ' · ' + j.description.slice(0,125),
     [link('Voir la demande','job',{id:j.id},true)]);
+}
+function opportunityPanel() {
+  const panel=el('section','','ws-panel'), controls=el('div','','ws-actions'), results=el('div');
+  const trade=el('select'), sort=el('select'), cap=el('input');
+  trade.setAttribute('aria-label','Métier'); sort.setAttribute('aria-label','Tri des opportunités');
+  cap.setAttribute('aria-label','Budget partagé maximum en euros'); cap.placeholder='Budget partagé max. (€)'; cap.inputMode='decimal';
+  for(const name of ['',...new Set(workspace.opportunities.map(j=>j.category))]) {
+    const o=el('option',name || 'Tous les métiers');o.value=name;trade.append(o);
+  }
+  for(const [value,name] of [['local','Ma ville en priorité'],['recent','Plus récentes'],['budget','Budget partagé décroissant']]) {
+    const o=el('option',name);o.value=value;sort.append(o);
+  }
+  function update() {
+    const max=cap.value.trim()?Number(cap.value.replace(',','.'))*100:null;
+    if(max!==null && (!Number.isFinite(max) || max<0)) { results.replaceChildren(empty('Budget invalide.'));return; }
+    const items=workspace.opportunities.filter(j=>(!trade.value || j.category===trade.value) &&
+      (max===null || (j.budget_max_cents!==null && j.budget_max_cents<=max)));
+    if(sort.value==='budget') items.sort((a,b)=>(b.budget_max_cents ?? -1)-(a.budget_max_cents ?? -1));
+    if(sort.value==='recent') items.sort((a,b)=>b.created_at.localeCompare(a.created_at));
+    results.replaceChildren(grid(items,opportunityCard,'Aucune opportunité pour ces filtres.'));
+  }
+  controls.append(trade,sort,cap); controls.addEventListener('input',update);controls.addEventListener('change',update);
+  panel.append(el('p','Sélection parmi les 50 opportunités récentes. Le filtre budget conserve les demandes dont le budget est partagé.','ws-muted'),controls,results);
+  update();return panel;
 }
 function offerCard(o) {
   const who=o.mine ? 'Prestataire : ' + o.provider_name : 'Demandeur : ' + o.author_name;
-  return card(o.title,statuses[o.status] || 'Proposition',who + ' · ' + money(o.price_cents),[
-    link('Échanger','offer',{id:o.id}),...(o.mine ? [link('Gérer le devis','activity',{tab:'offers'},true)] : [])]);
+  const selected=o.selected_offer===o.id;
+  const price=selected ? (o.selected_price_cents ?? o.price_cents) : o.price_cents;
+  return card(o.title,statuses[o.status] || 'Proposition',who + ' · ' + (o.has_quote && !selected ? 'Première formule · ' : '') + money(price),[
+    link('Détail du devis','quote',{id:o.id}),link('Échanger','offer',{id:o.id}),...(o.mine ? [link('Gérer le devis','activity',{tab:'offers'},true)] : [])]);
 }
 function render() {
   if (!loaded) return;
@@ -105,6 +136,7 @@ function render() {
       el('p',role==='client'?'Suivez vos demandes et comparez les propositions.':'Retrouvez les demandes adaptées à vos métiers et vos devis.'));
     hero.append(intro,role==='client'?link('Publier une demande','publish',{},true):action('Voir les opportunités',() => go(role,'opportunities'),true));
     root.append(hero);
+    if(role==='provider') { const tools=el('div','','ws-actions'); tools.append(link('Simulateur de prix','pricing')); root.append(tools); }
     const stats=el('div','','ws-stats');
     if (role==='client') stats.append(stat('Demandes ouvertes',dashboard.jobs.filter(j=>j.status==='open').length,'En attente de propositions'),
       stat('Devis reçus',offers.length,'Tous les projets'),stat('Attribuées',dashboard.jobs.filter(j=>j.status==='assigned').length,'En cours'),
@@ -125,7 +157,7 @@ function render() {
       grid(dashboard.jobs,jobCard,'Vous n’avez pas encore publié de demande.'));
   } else if (page==='opportunities') {
     providerNotice(root);
-    root.append(sectionHead('Demandes publiques adaptées'),grid(workspace.opportunities,opportunityCard,'Aucune opportunité adaptée pour le moment.'));
+    root.append(sectionHead('Demandes publiques adaptées'),opportunityPanel());
   } else if (page==='incoming') {
     root.append(sectionHead('Demandes privées'),grid(dashboard.incoming,incomingCard,'Aucune demande privée reçue.'));
   } else if (page==='offers') {
@@ -160,6 +192,19 @@ $('#ws-close').addEventListener('click',() => $('#ws-dialog').close());
 async function demoAction(name,params={}) {
   const data=await api('/action','POST',{name,...params});
   if (name==='activity') { go(role,params.tab==='jobs'?'requests':'offers'); return; }
+  if (name==='compare') {
+    const [{renderComparison,euro},{exampleComparison}]=await Promise.all([import('./quote-ui.js'),import('./quote-examples.js')]);
+    const result=el('p','','ws-muted');
+    dialog('Comparaison · exemple fictif',renderComparison(exampleComparison(),s=>{
+      result.textContent='Choix simulé · '+euro(s.total)+' · Aucun paiement effectué.';
+    }),result);
+    return;
+  }
+  if (name==='quote') {
+    const [{renderQuoteDetail},{exampleComparison}]=await Promise.all([import('./quote-ui.js'),import('./quote-examples.js')]);
+    const offer=exampleComparison().offers[0];
+    dialog('Détail du devis · exemple fictif',renderQuoteDetail({...offer,selected:null})); return;
+  }
   if (name==='publish') {
     const form=el('form'), title=el('input'), city=el('input'), description=el('textarea');
     title.required=true; title.placeholder='Titre'; city.required=true; city.placeholder='Ville'; description.required=true; description.placeholder='Description';
@@ -174,15 +219,18 @@ async function demoAction(name,params={}) {
   } else if (name==='job') {
     const job=[...workspace.opportunities,...dashboard.incoming].find(j=>j.id===params.id);
     if (!job) return;
-    const form=el('form'), price=el('input'), message=el('textarea');
-    price.type='number'; price.min='0.5'; price.step='0.01'; price.required=true; message.required=true; message.minLength=10;
-    for (const [label,control] of [['Prix en euros',price],['Message',message]]) {
-      const l=el('label',label); l.append(control); form.append(l);
-    }
+    const [{createQuoteBuilder},{normalizeQuote,calculateQuote}]=await Promise.all([import('./quote-ui.js'),import('./quote-core.js')]);
+    const builder=createQuoteBuilder(), form=el('form'), message=el('textarea'), error=el('p','','ws-muted');
+    message.required=true; message.minLength=10;
+    const l=el('label','Message'); l.append(message); form.append(builder.element,l,error);
     const submit=el('button','Simuler un devis','ws-primary'); submit.type='submit'; form.append(submit);
     form.addEventListener('submit',async e => {
-      e.preventDefault(); await api('/offer','POST',{id:job.id,price:Math.round(Number(price.value)*100)});
-      $('#ws-dialog').close(); await refresh(); go('provider','offers'); render();
+      e.preventDefault();
+      try {
+        let n=0; const options=normalizeQuote(builder.read(),()=>String(++n));
+        await api('/offer','POST',{id:job.id,price:calculateQuote(options[0]).total});
+        $('#ws-dialog').close(); await refresh(); go('provider','offers'); render();
+      } catch(e) { error.textContent=e.message; }
     });
     dialog(job.title + ' · démo',el('p',job.category + ' · ' + job.city),el('p',job.description || 'Demande privée de démonstration.'),form);
   } else if (name==='offer') {

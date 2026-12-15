@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr" data-mode="demo">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulateur de prix — NOKTO</title>
+  <link rel="icon" href="../public/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../public/styles.css"><link rel="stylesheet" href="../public/design.css"><link rel="stylesheet" href="../public/pricing.css">
+  <script type="module" src="../public/prix.js"></script>
+</head>
+<body>
+  <header class="site-header"><div class="wrap header-inner"><a class="brand" href="./index.html"><img src="../public/assets/mark.svg" width="36" height="36" alt=""> NOKTO</a>
+    <a class="button secondary small" href="./espace.html#provider/home">Espace prestataire</a></div></header>
+  <main class="wrap section">
+    <p class="eyebrow">Outils prestataire</p><h1>Simulateur de prix</h1>
+    <p class="intro">Préparez vos tarifs, testez une remise et composez des formules. Les résultats restent dans ce navigateur.</p>
+    <div class="pricing-tabs" role="tablist" aria-label="Outils de prix">
+      <button type="button" class="button secondary small" data-tool="simulator" aria-selected="true">Calcul des coûts</button>
+      <button type="button" class="button secondary small" data-tool="builder" aria-selected="false">Composer des formules</button>
+      <button type="button" class="button secondary small" data-tool="compare" aria-selected="false">Exemple comparatif</button>
+    </div>
+    <section id="pricing-content" class="pricing-panel"></section>
+    <p class="fine">Commission NOKTO de 10 % incluse dans le prix payé. Les frais réels de paiement et autres charges restent à vérifier.</p>
+  </main>
+</body>
+</html>

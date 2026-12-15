@@ -46,6 +46,10 @@
         business:{days:30,total:12,assigned:8,completed:6,answered:10,firstResponseMinutes:24,
           reviewCount:5,averageRating:4.8,paid:6,volume:144000,fees:14400}};
     }
+    if (route === 'pricing') return {days:90,
+      quotes:[{category:'Plomberie',n:24,providers:8,p25:12000,p50:18500,p75:26000},
+        {category:'Menuiserie',n:18,providers:7,p25:21000,p50:31000,p75:42000}],
+      paid:[{category:'Plomberie',n:12,providers:6,p25:13500,p50:19000,p75:27500}]};
     if (route === 'overview') {
       const counts = [2,3,1,4,3,6,5,3,7,5,8,6,9,7];
       return {members:members.filter(m => !m.suspended_at).length,openJobs:jobs.filter(j => j.status === 'open').length,

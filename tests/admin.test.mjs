@@ -5,6 +5,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { createApp } from '../server/app.mjs';
 
@@ -54,6 +56,9 @@ test('console administrateur, contrôle des droits et journal', async () => {
     const performance=await call('/admin/performance?minutes=60',{cookie});
     assert.equal(performance.status,200); assert.equal(performance.data.technical.series.length,60);
     assert.equal(performance.data.business.total,0);
+    const pricing=await call('/admin/pricing',{cookie});
+    assert.equal(pricing.status,200); assert.deepEqual(pricing.data.quotes,[]);
+    assert.equal((await call('/admin/pricing',{cookie:client.cookie})).status,403);
     assert.equal((await post('/telemetry',{page:'Accueil',load:400,lcp:950,cls:.02})).status,200);
     assert.equal((await post('/telemetry',{page:'inconnue',load:400})).status,400);
     const measured=await call('/admin/performance',{cookie});
@@ -86,6 +91,19 @@ test('console administrateur, contrôle des droits et journal', async () => {
     const metrics=await call('/admin/performance',{cookie});
     assert.equal(metrics.data.business.total,1);
     assert.equal(metrics.data.business.answered,1);
+    const seed=new DatabaseSync(dbPath);
+    try {
+      for (let i=0;i<4;i++) {
+        const memberId=randomUUID(), time=new Date().toISOString();
+        seed.prepare('INSERT INTO members (id,email,password,name,city,trades,created_at,verified_at,kind) VALUES (?,?,?,?,?,?,?,?,?)')
+          .run(memberId,'seed'+i+'@example.org','test','Démo','Paris','["Plomberie"]',time,time,'professionnel');
+        seed.prepare('INSERT INTO offers (id,job_id,member_id,price,price_cents,message,created_at) VALUES (?,?,?,?,?,?,?)')
+          .run(randomUUID(),job.data.id,memberId,110+i,11000+i*100,'Proposition de test',time);
+      }
+    } finally { seed.close(); }
+    const distribution=await call('/admin/pricing',{cookie});
+    assert.equal(distribution.status,200); assert.equal(distribution.data.quotes[0].providers,5);
+    assert.equal(distribution.data.quotes[0].n,5);
     assert.ok(metrics.data.technical.requests>0);
     assert.equal((await action('hide-job',job.data.id)).status,200);
     assert.equal((await action('restore-job',job.data.id)).status,200);

@@ -4,6 +4,7 @@ const demo = document.documentElement.dataset.mode === 'demo';
 const sections = {
   overview:{ label:'Vue générale', group:'Pilotage', icon:'overview', description:'Activité, demandes et points à traiter.' },
   performance:{ label:'Performance', group:'Pilotage', icon:'history', description:'Santé technique et résultats de la place de marché.' },
+  pricing:{ label:'Analyse des prix', group:'Pilotage', icon:'card', description:'Répartition des prix observés par métier sur 90 jours.' },
   providers:{ label:'Prestataires', group:'Pilotage', icon:'shield', description:'Vérifiez les profils professionnels avant leur publication.', filters:['pending','approved','rejected'] },
   members:{ label:'Membres', group:'Pilotage', icon:'users', description:'Consultez les comptes et gérez les accès.' },
   jobs:{ label:'Demandes', group:'Activité', icon:'briefcase', description:'Suivez et modérez les demandes publiques.', filters:['open','assigned','completed','cancelled','hidden'] },
@@ -223,6 +224,19 @@ function renderPerformance(data) {
   browser.append(el('p','LCP mesure l’affichage du contenu principal. L’interaction maximale observée fournit une indication de réactivité.','fine'));
   root.replaceChildren(toolbar,health,metrics,activity,browser,business,routes);
 }
+function renderPricing(data) {
+  const root=$('#page-content'), intro=el('section','','panel');
+  intro.append(el('h2','Prix observés · 90 jours'),el('p','Les catégories apparaissent à partir de cinq prestataires distincts. Les montants sont des totaux en euros.'));
+  root.replaceChildren(intro);
+  for (const [label,rows] of [['Premières formules proposées',data.quotes],['Prestations payées',data.paid]]) {
+    const panel=el('section','','list-panel'); panel.append(el('h2',label));
+    panel.append(rows.length ? table(['Métier','Observations','25e percentile','Médiane','75e percentile'],
+      rows.map(r=>[r.category,r.n,money(r.p25),money(r.p50),money(r.p75)])) :
+      el('p','Données insuffisantes pour afficher une catégorie.','empty'));
+    root.append(panel);
+  }
+  root.append(el('p','Les écarts dépendent du périmètre des interventions. Ces statistiques servent au suivi et ne modifient aucun tarif.','fine'));
+}
 function table(headers, rows) {
   const wrap=el('div','','table-wrap'), t=el('table'), thead=el('thead'), tr=el('tr');
   for (const h of headers) { const th=el('th',h); th.scope='col'; tr.append(th); }
@@ -324,10 +338,11 @@ function renderList(data) {
 async function load() {
   const token=++request; $('#page-content').replaceChildren(el('p','Chargement…','empty'));
   try {
-    const data=await api(section === 'overview' ? 'overview' : section === 'performance' ? 'performance?minutes=' + performanceMinutes :
+    const data=await api(section === 'overview' ? 'overview' : section === 'pricing' ? 'pricing' : section === 'performance' ? 'performance?minutes=' + performanceMinutes :
       'list?' + new URLSearchParams({ section,q:search,status:filter,offset:String(offset) }));
     if (token !== request) return;
-    if (section === 'overview') renderOverview(data); else if (section === 'performance') renderPerformance(data); else renderList(data);
+    if (section === 'overview') renderOverview(data); else if (section === 'performance') renderPerformance(data);
+    else if (section === 'pricing') renderPricing(data); else renderList(data);
   } catch (e) {
     if (token !== request) return;
     $('#page-content').replaceChildren(el('p',e.message,'error'),button('Réessayer',load));

@@ -15,6 +15,13 @@ const workspacePreview = workspace.replace('data-mode="live"', 'data-mode="demo"
   .replaceAll('href="/assets/','href="../public/assets/')
   .replaceAll('src="/assets/','src="../public/assets/')
   .replace('href="/workspace.css"','href="../public/workspace.css"')
+  .replace('href="/pricing.css"','href="../public/pricing.css"')
   .replace('<script src="/workspace.js" defer></script>',
     '<script src="./workspace-demo.js" defer></script>\n  <script src="../public/workspace.js" defer></script>');
 await writeFile(new URL('../preview/espace.html', import.meta.url), workspacePreview);
+const pricing = await readFile(new URL('../public/prix.html', import.meta.url), 'utf8');
+await writeFile(new URL('../preview/prix.html', import.meta.url), pricing.replace('data-mode="live"','data-mode="demo"')
+  .replace('href="./"','href="./index.html"').replaceAll('./assets/','../public/assets/')
+  .replaceAll('href="./','href="../public/').replace('href="../public/index.html"','href="./index.html"')
+  .replace('href="../public/espace.html#provider/home"','href="./espace.html#provider/home"')
+  .replace('src="./prix.js"','src="../public/prix.js"'));

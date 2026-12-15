@@ -92,6 +92,27 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
       reviewCount:ratings.count,averageRating:ratings.average === null ? null : Math.round(ratings.average*10)/10,
       paid:paid.count,volume:paid.volume,fees:paid.fees};
   }
+  function pricingPerformance() {
+    const since=new Date(Date.now()-90*86400000).toISOString();
+    function distribution(source) {
+      return all(`WITH source AS (${source}), counts AS (
+        SELECT category,count(*) AS n,count(DISTINCT provider) AS providers FROM source GROUP BY category
+      ), ranked AS (
+        SELECT category,value,row_number() OVER (PARTITION BY category ORDER BY value) AS pos,
+          count(*) OVER (PARTITION BY category) AS n FROM source
+      ) SELECT r.category,c.n,c.providers,
+        max(CASE WHEN r.pos=CAST((r.n-1)*0.25 AS INTEGER)+1 THEN r.value END) AS p25,
+        max(CASE WHEN r.pos=CAST((r.n-1)*0.50 AS INTEGER)+1 THEN r.value END) AS p50,
+        max(CASE WHEN r.pos=CAST((r.n-1)*0.75 AS INTEGER)+1 THEN r.value END) AS p75
+        FROM ranked r JOIN counts c ON c.category=r.category WHERE c.providers>=5
+        GROUP BY r.category ORDER BY r.category`,since);
+    }
+    return {days:90,
+      quotes:distribution(`SELECT j.category,o.price_cents AS value,o.member_id AS provider
+        FROM offers o JOIN jobs j ON j.id=o.job_id WHERE j.recipient_id IS NULL AND o.created_at>=?`),
+      paid:distribution(`SELECT j.category,p.amount AS value,p.provider_id AS provider FROM payment_orders p
+        JOIN jobs j ON j.id=p.job_id WHERE j.recipient_id IS NULL AND p.status='paid' AND j.created_at>=?`)};
+  }
   function change(actor, input) {
     const { action, targetId } = input;
     const reason = typeof input.reason === 'string' ? input.reason.trim().slice(0,500) : '';
@@ -153,6 +174,7 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
     if (req.method === 'GET' && path === '/api/admin/performance') {
       return { technical:performance.summarize(Number(url.searchParams.get('minutes'))), business:businessPerformance() };
     }
+    if (req.method === 'GET' && path === '/api/admin/pricing') return pricingPerformance();
     if (req.method === 'GET' && path === '/api/admin/list') {
       const section = url.searchParams.get('section');
       if (!Object.hasOwn(sections, section)) throw fail(400, 'Section inconnue.');

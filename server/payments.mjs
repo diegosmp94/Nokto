@@ -91,7 +91,8 @@ export function createPayments({ db, origin, notify, secretKey = process.env.STR
     const remote = await stripe('accounts/' + encodeURIComponent(account.stripe_account));
     if (!remote.payouts_enabled || remote.capabilities?.transfers !== 'active') throw error(409, 'Le compte de paiement du prestataire doit être complété.');
     if (one('SELECT status FROM jobs WHERE id=?', job.id)?.status !== 'assigned') throw error(409, 'Cette demande n’est plus attribuée.');
-    const amount = offer.price_cents;
+    const amount = job.selected_price_cents ?? offer.price_cents;
+    if (!Number.isSafeInteger(amount) || amount<50 || amount>99999999) throw error(400,'Montant sélectionné invalide.');
     const fee = Math.round(amount * 0.10);
     run('INSERT OR IGNORE INTO payment_orders (id,job_id,owner_id,provider_id,stripe_account,amount,fee,status) VALUES (?,?,?,?,?,?,?,?)',
       randomUUID(), job.id, member.id, offer.member_id, account.stripe_account, amount, fee, 'pending');

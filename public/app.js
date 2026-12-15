@@ -1,4 +1,6 @@
 'use strict';
+import { parseDecimal } from './quote-core.js';
+import { createQuoteBuilder, renderComparison, renderQuoteDetail, euro } from './quote-ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 const modal = $('#modal');
@@ -62,7 +64,8 @@ function field(label, name, options = {}) {
 function selectField(label, name, values, placeholder = '') {
   const select = el('select', { name, required:true });
   if (placeholder) select.append(el('option', { value:'' }, placeholder));
-  for (const v of values) select.append(el('option', { value:v }, v));
+  const labels={flexible:'Flexible',semaine:'Cette semaine',urgent:'Urgent',a_preciser:'À préciser',prestataire:'Fournies par le prestataire',client:'Fournies par le client'};
+  for (const v of values) select.append(el('option', { value:v }, labels[v] || v));
   return el('label', { class:'field' }, el('span', {}, label), select);
 }
 function formWith(fields, label, action) {
@@ -185,9 +188,16 @@ function postJob(category = '', provider = null) {
     select, field('Ville de l’intervention', 'city', { required:true, maxlength:80, value:me.city }),
     field('Titre de la demande', 'title', { required:true, minlength:5, maxlength:100, placeholder:'Ex. remplacer un robinet' }),
     field('Description', 'description', { tag:'textarea', required:true, minlength:20, maxlength:2000, rows:5, placeholder:'Décrivez le besoin et les délais souhaités.' }),
+    field('Budget minimum facultatif (€)', 'budgetMin', { inputmode:'decimal', placeholder:'Ex. 100' }),
+    field('Budget maximum facultatif (€)', 'budgetMax', { inputmode:'decimal', placeholder:'Ex. 250' }),
+    el('label',{class:'check-field'},el('input',{type:'checkbox',name:'shareBudget'}),'Partager mon budget avec les prestataires'),
+    selectField('Délai souhaité','urgency',['flexible','semaine','urgent']),
+    selectField('Fournitures','materials',['a_preciser','prestataire','client']),
     el('p', { class:'fine' }, provider ? 'Demande privée destinée à ' + provider.name + '.' : 'Le titre, la ville et la description seront publics. N’ajoutez pas d’adresse précise ni de coordonnées.')
   ], 'Publier la demande', async (data) => {
-    await api('/jobs', 'POST', { ...data, recipientId:provider?.id });
+    const min=data.budgetMin?.trim()?parseDecimal(data.budgetMin):null, max=data.budgetMax?.trim()?parseDecimal(data.budgetMax):null;
+    if ((data.budgetMin?.trim() && min===null) || (data.budgetMax?.trim() && max===null)) throw new Error('Budget invalide.');
+    await api('/jobs', 'POST', { ...data,budgetMinCents:min,budgetMaxCents:max,shareBudget:data.shareBudget==='on',recipientId:provider?.id });
     modal.close(); await Promise.all([loadJobs(), dashboard()]);
   });
   openModal(provider ? 'Contacter ' + provider.name : 'Publier une demande', form);
@@ -310,6 +320,9 @@ async function showJob(jobId) {
       el('h3', {}, job.title), el('p', { class:'location' }, job.city + ' · ' + date(job.created_at)),
       el('p', { class:'preserve' }, job.description), el('p', { class:'fine' }, 'Publié par ' + job.name)
     ];
+    if (job.budget_max_cents) nodes.push(el('p',{class:'fine'},'Budget indiqué · '+(job.budget_min_cents ? euro(job.budget_min_cents)+' à ' : 'jusqu’à ')+euro(job.budget_max_cents)));
+    nodes.push(el('p',{class:'fine'},'Délai · '+({urgent:'Urgent',semaine:'Cette semaine',flexible:'Flexible'}[job.urgency] || 'Flexible')+
+      ' · Fournitures · '+({prestataire:'Prestataire',client:'Client',a_preciser:'À préciser'}[job.materials] || 'À préciser')));
     if (job.status === 'open' && !job.own) {
       nodes.push(btn('Proposer mes services', () => needLogin(() => offerForm(job))));
       if (me) nodes.push(btn('Signaler cette demande', () => reportForm(job), true));
@@ -318,12 +331,14 @@ async function showJob(jobId) {
   } catch (error) { message(error); }
 }
 function offerForm(job) {
+  const builder=createQuoteBuilder();
+  const simulator=el('details',{},el('summary',{},'Calculer mes coûts avant de chiffrer'),createPriceSimulator(builder.applyEstimate));
   openModal('Répondre à la demande', el('p', {}, job.title), formWith([
-    field('Prix total proposé en euros', 'price', { type:'number', min:0.5, max:999999.99, step:0.01, required:true }),
+    simulator,builder.element,
     field('Votre proposition', 'message', { tag:'textarea', required:true, minlength:10, maxlength:1500, rows:4 }),
     el('p', { class:'fine' }, 'NOKTO prélève 10 % du prix du devis. Les frais de paiement sont pris sur cette commission.')
   ], 'Envoyer ma proposition', async (data) => {
-    await api('/jobs/' + job.id + '/offers', 'POST', { message:data.message, priceCents:Math.round(Number(data.price) * 100) });
+    await api('/jobs/' + job.id + '/offers', 'POST', { message:data.message, formulas:builder.read() });
     modal.close(); await dashboard();
   }));
 }
@@ -354,6 +369,7 @@ function reviewForm(job) {
 }
 function myJobCard(job) {
   const actions = el('div', { class:'actions' });
+  if (job.status === 'open') actions.append(btn('Comparer les devis',()=>compareQuotes(job.id)));
   if (job.status === 'open') actions.append(btn('Annuler', () => {
     if (confirm('Annuler cette demande ?')) perform('/jobs/' + job.id + '/cancel');
   }, true));
@@ -375,15 +391,8 @@ async function checkout(jobId) {
   } catch (error) { $('#dashboard-status').textContent = error.message; }
 }
 function offerCard(o) {
-  const actions = el('div', { class:'actions' }, btn('Échanger', () => thread(o.id), true));
-  if (o.mine && o.status === 'open') actions.append(btn('Choisir et payer', async () => {
-    if (!settings.paymentsEnabled) { $('#dashboard-status').textContent = 'Le paiement doit être configuré avant de choisir un devis.'; return; }
-    if (!confirm('Choisir ce devis et procéder au paiement de ' + euros(o.price_cents) + ' ?')) return;
-    try {
-      await api('/jobs/' + o.job_id + '/select', 'POST', { offerId:o.id });
-      await dashboard(false); await loadJobs(); await checkout(o.job_id);
-    } catch (error) { $('#dashboard-status').textContent = error.message; }
-  }));
+  const actions = el('div', { class:'actions' }, btn('Détail du devis',()=>showQuote(o.id),true),btn('Échanger', () => thread(o.id), true));
+  if (o.mine && o.status === 'open') actions.append(btn('Comparer les formules',()=>compareQuotes(o.job_id)));
   if (o.mine && o.selected_offer === o.id && o.status === 'assigned' && !o.payment_status?.match(/paid|review/)) {
     actions.append(btn('Payer le devis', () => checkout(o.job_id)));
   }
@@ -391,7 +400,29 @@ function offerCard(o) {
     el('span', { class:'tag' }, labels[o.status] + (o.selected_offer === o.id ? ' · Proposition choisie' : '')),
     el('h3', {}, o.title), el('p', {}, (o.mine ? 'Prestataire : ' + o.provider_name : 'Demandeur : ' + o.author_name)),
     ...(o.selected_offer === o.id ? [el('p', { class:'fine' }, o.payment_status === 'paid' ? 'Paiement confirmé' : o.payment_status === 'review' ? 'Paiement en cours de vérification' : 'Paiement à confirmer')] : []),
-    el('strong', { class:'price' }, euros(o.price_cents)), el('p', { class:'preserve' }, o.message), actions);
+    el('strong', { class:'price' }, euros(o.selected_offer===o.id ? (o.selected_price_cents ?? o.price_cents) : o.price_cents)), el('p', { class:'preserve' }, o.message), actions);
+}
+async function showQuote(offerId) {
+  openModal('Détail du devis',el('p',{},'Chargement…'));
+  try {
+    const data=await api('/offers/'+offerId+'/quote');
+    openModal('Devis · '+data.title,renderQuoteDetail(data));
+  } catch(e) { message(e); }
+}
+async function compareQuotes(jobId) {
+  openModal('Comparer les devis',el('p',{},'Chargement…'));
+  try {
+    const data=await api('/jobs/'+jobId+'/quotes');
+    const comparison=renderComparison(data,async selection=>{
+      if (!settings.paymentsEnabled) { status.textContent='Le paiement doit être configuré avant de choisir un devis.'; return; }
+      if (!confirm('Choisir cette formule à '+euro(selection.total)+' et procéder au paiement ?')) return;
+      try {
+        await api('/jobs/'+jobId+'/select','POST',{offerId:selection.offerId,optionId:selection.optionId,extras:selection.extras});
+        modal.close(); await dashboard(false); await loadJobs(); await checkout(jobId);
+      } catch(e) { message(e); }
+    });
+    openModal('Comparer · '+data.job.title,comparison);
+  } catch(e) { message(e); }
 }
 async function dashboard(scroll = true) {
   if (!me) return;
@@ -553,6 +584,8 @@ $('#navigation').addEventListener('click', (event) => {
     else if (intent === 'publish') needLogin(() => postJob());
     else if (intent === 'job' && validId) needLogin(() => showJob(id));
     else if (intent === 'offer' && validId) needLogin(() => thread(id));
+    else if (intent === 'quote' && validId) needLogin(() => showQuote(id));
+    else if (intent === 'compare' && validId) needLogin(() => compareQuotes(id));
     else if (intent === 'profile') needLogin(editProfile);
     else if (intent === 'notifications') needLogin(() => $('#notifications-button').click());
     else if (intent === 'payment') needLogin(() => $('#payment-account-button').click());

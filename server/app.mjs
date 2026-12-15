@@ -9,6 +9,8 @@ import { createMailer } from './mail.mjs';
 import { createPayments } from './payments.mjs';
 import { createAdminApi } from './admin-api.mjs';
 import { createPerformance } from './performance.mjs';
+import { normalizeQuote, calculateQuote, MAX_CENTS } from '../public/quote-core.js';
+import { offerFormulas, selectQuote } from './quote-service.mjs';
 
 const scrypt = promisify(scryptCallback);
 export const categories = [
@@ -32,6 +34,14 @@ const now = () => new Date().toISOString();
 const id = () => randomUUID();
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+function jobPreferences(input) {
+  const min=input.budgetMinCents ?? null, max=input.budgetMaxCents ?? null;
+  for (const n of [min,max]) if (n !== null && (!Number.isSafeInteger(n) || n<50 || n>MAX_CENTS)) throw fail(400,'Budget invalide.');
+  if ((min !== null && max === null) || (min !== null && min>max)) throw fail(400,'La limite haute du budget doit couvrir la limite basse.');
+  const urgency=input.urgency ?? 'flexible', materials=input.materials ?? 'a_preciser';
+  if (!['urgent','semaine','flexible'].includes(urgency) || !['prestataire','client','a_preciser'].includes(materials)) throw fail(400,'Préférences invalides.');
+  return {min,max,share:input.shareBudget === true && max !== null ? 1 : 0,urgency,materials};
+}
 async function passwordHash(password, salt = randomBytes(16).toString('hex')) {
   const key = await scrypt(password, salt, 64);
   return salt + ':' + key.toString('hex');
@@ -42,14 +52,14 @@ async function checkPassword(password, stored) {
   const expected = Buffer.from(stored);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
-async function readJson(req) {
+async function readJson(req,limit=16384) {
   if (!req.headers['content-type']?.startsWith('application/json')) throw fail(415, 'Format JSON requis.');
-  if (Number(req.headers['content-length'] || 0) > 16384) throw fail(413, 'Demande trop volumineuse.');
+  if (Number(req.headers['content-length'] || 0) > limit) throw fail(413, 'Demande trop volumineuse.');
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 16384) throw fail(413, 'Demande trop volumineuse.');
+    if (size > limit) throw fail(413, 'Demande trop volumineuse.');
     chunks.push(chunk);
   }
   try {
@@ -121,6 +131,15 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
   if (!db.prepare('PRAGMA table_info(offers)').all().some(column => column.name === 'price_cents')) {
     db.exec('ALTER TABLE offers ADD COLUMN price_cents INTEGER');
     db.exec('UPDATE offers SET price_cents=price*100');
+  }
+  for (const [table,columns] of Object.entries({
+    offers:{quote_data:'TEXT'},
+    jobs:{budget_min_cents:'INTEGER',budget_max_cents:'INTEGER',share_budget:'INTEGER NOT NULL DEFAULT 0',
+      urgency:"TEXT NOT NULL DEFAULT 'flexible'",materials:"TEXT NOT NULL DEFAULT 'a_preciser'",
+      selected_option_id:'TEXT',selected_extras:'TEXT',selected_price_cents:'INTEGER'}
+  })) {
+    const existing=new Set(db.prepare('PRAGMA table_info(' + table + ')').all().map(c=>c.name));
+    for (const [name,definition] of Object.entries(columns)) if (!existing.has(name)) db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + name + ' ' + definition);
   }
   if (!db.prepare('PRAGMA table_info(reviews)').all().some(column => column.name === 'public_id')) {
     db.exec('ALTER TABLE reviews ADD COLUMN public_id TEXT');
@@ -206,7 +225,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
     } catch { return false; }
   }
   function offerAccess(offerId, m) {
-    const o = one('SELECT o.*, j.owner_id, j.status, j.selected_offer, j.title FROM offers o JOIN jobs j ON j.id=o.job_id WHERE o.id=?', offerId);
+    const o = one('SELECT o.*, j.owner_id, j.status, j.selected_offer, j.selected_option_id,j.selected_extras,j.selected_price_cents,j.title FROM offers o JOIN jobs j ON j.id=o.job_id WHERE o.id=?', offerId);
     if (!o || (o.member_id !== m.id && o.owner_id !== m.id)) throw fail(404, 'Échange introuvable.');
     return o;
   }
@@ -418,7 +437,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
         }
         if (req.method === 'GET' && path === '/api/jobs') {
           const category = text(url.searchParams.get('category'), 80), city = text(url.searchParams.get('city'), 80);
-          const rows = query("SELECT j.id,j.category,j.city,j.title,j.description,j.created_at,m.name FROM jobs j JOIN members m ON m.id=j.owner_id WHERE j.status='open' AND j.recipient_id IS NULL AND (?='' OR j.category=?) ORDER BY j.created_at DESC LIMIT 200", category, category);
+          const rows = query("SELECT j.id,j.category,j.city,j.title,j.description,j.created_at,j.urgency,j.materials,CASE WHEN j.share_budget=1 THEN j.budget_min_cents END AS budget_min_cents,CASE WHEN j.share_budget=1 THEN j.budget_max_cents END AS budget_max_cents,m.name FROM jobs j JOIN members m ON m.id=j.owner_id WHERE j.status='open' AND j.recipient_id IS NULL AND (?='' OR j.category=?) ORDER BY j.created_at DESC LIMIT 200", category, category);
           const filtered = city ? rows.filter(j => j.city.toLocaleLowerCase('fr').includes(city.toLocaleLowerCase('fr'))) : rows;
           return send(200, filtered.slice(0, 50));
         }
@@ -426,12 +445,26 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           const m = requireMember(req), input = await readJson(req);
           const category = text(input.category, 80), city = text(input.city, 80), title = text(input.title, 100), description = text(input.description, 2000);
           if (!categorySet.has(category) || city.length < 2 || title.length < 5 || description.length < 20) throw fail(400, 'Complétez la catégorie, la ville, le titre et la description.');
+          const prefs=jobPreferences(input);
           const jobId = id();
           const recipient = text(input.recipientId, 50) || null;
           if (recipient && (recipient === m.id || !one("SELECT m.id FROM members m WHERE m.id=? AND m.verified_at IS NOT NULL AND m.trades!='[]' AND " + eligible, recipient, Number(requireApproval), Number(allowIndividuals)))) throw fail(400, 'Prestataire indisponible.');
           run('INSERT INTO jobs (id,owner_id,category,city,title,description,status,selected_offer,created_at,recipient_id) VALUES (?,?,?,?,?,?,?,?,?,?)', jobId, m.id, category, city, title, description, 'open', null, now(), recipient);
+          run('UPDATE jobs SET budget_min_cents=?,budget_max_cents=?,share_budget=?,urgency=?,materials=? WHERE id=?',
+            prefs.min,prefs.max,prefs.share,prefs.urgency,prefs.materials,jobId);
           if (recipient) notify(recipient, 'Une demande privée vous a été adressée : ' + title);
           return send(201, { id: jobId });
+        }
+        const quoteList = path.match(/^\/api\/jobs\/([a-f0-9-]+)\/quotes$/);
+        if (req.method === 'GET' && quoteList) {
+          const m=requireMember(req), job=one('SELECT id,title,status,owner_id,budget_min_cents,budget_max_cents FROM jobs WHERE id=?',quoteList[1]);
+          if (!job || job.owner_id!==m.id) throw fail(404,'Demande introuvable.');
+          const offers=query(`SELECT o.id,o.price_cents,o.quote_data,o.message,o.created_at,p.name,
+            (SELECT count(*) FROM reviews r WHERE r.provider_id=p.id AND r.hidden=0) AS reviews,
+            (SELECT avg(rating) FROM reviews r WHERE r.provider_id=p.id AND r.hidden=0) AS rating
+            FROM offers o JOIN members p ON p.id=o.member_id WHERE o.job_id=? ORDER BY o.created_at`,job.id);
+          return send(200,{job:{id:job.id,title:job.title,status:job.status,budgetMin:job.budget_min_cents,budgetMax:job.budget_max_cents},
+            offers:offers.map(o=>({id:o.id,name:o.name,message:o.message,created_at:o.created_at,reviewCount:o.reviews,rating:o.rating,formulas:offerFormulas(o)}))});
         }
         const jobMatch = path.match(/^\/api\/jobs\/([a-f0-9-]+)$/);
         if (req.method === 'GET' && jobMatch) {
@@ -439,23 +472,31 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           const j = one('SELECT j.*,m.name FROM jobs j JOIN members m ON m.id=j.owner_id WHERE j.id=?', jobMatch[1]);
           if (!j || (j.recipient_id && j.owner_id !== m?.id && j.recipient_id !== m?.id) ||
             (j.status !== 'open' && j.owner_id !== m?.id && j.recipient_id !== m?.id && !one('SELECT id FROM offers WHERE job_id=? AND member_id=?', j.id, m?.id || ''))) throw fail(404, 'Demande introuvable.');
-          return send(200, { id:j.id, category:j.category, city:j.city, title:j.title, description:j.description, status:j.status, created_at:j.created_at, name:j.name, own:j.owner_id === m?.id, private:Boolean(j.recipient_id) });
+          const showBudget=j.owner_id === m?.id || Boolean(j.share_budget);
+          return send(200, { id:j.id, category:j.category, city:j.city, title:j.title, description:j.description, status:j.status, created_at:j.created_at, name:j.name, own:j.owner_id === m?.id, private:Boolean(j.recipient_id),
+            budget_min_cents:showBudget?j.budget_min_cents:null,budget_max_cents:showBudget?j.budget_max_cents:null,
+            share_budget:Boolean(j.share_budget),urgency:j.urgency,materials:j.materials });
         }
         const offerMatch = path.match(/^\/api\/jobs\/([a-f0-9-]+)\/offers$/);
         if (req.method === 'POST' && offerMatch) {
-          const m = requireMember(req), input = await readJson(req);
+          const m = requireMember(req), input = await readJson(req,65536);
           const job = one('SELECT * FROM jobs WHERE id=?', offerMatch[1]);
           if (!job || job.status !== 'open') throw fail(404, 'Demande indisponible.');
           if (job.recipient_id && job.recipient_id !== m.id) throw fail(404, 'Demande indisponible.');
           if (job.owner_id === m.id) throw fail(400, 'Vous ne pouvez pas répondre à votre demande.');
           if ((!allowIndividuals && m.kind !== 'professionnel') || (requireApproval && m.kind === 'professionnel' && m.professional_status !== 'approved') ||
             !JSON.parse(m.trades).includes(job.category)) throw fail(403, 'Renseignez un métier autorisé dans votre profil avant de répondre.');
-          const priceCents = input.priceCents === undefined ? Number(input.price) * 100 : Number(input.priceCents);
+          let quote=null;
+          if (input.formulas !== undefined) {
+            try { quote=normalizeQuote(input.formulas,id); } catch (e) { throw fail(400,e.message); }
+          }
+          const priceCents = quote ? calculateQuote(quote[0]).total : input.priceCents === undefined ? Number(input.price) * 100 : Number(input.priceCents);
           const message = text(input.message, 1500);
           if (!Number.isSafeInteger(priceCents) || priceCents < 50 || priceCents > 99999999 || message.length < 10) throw fail(400, 'Indiquez un prix entre 0,50 € et 999 999,99 € et un message de présentation.');
           if (one('SELECT id FROM offers WHERE job_id=? AND member_id=?', job.id, m.id)) throw fail(409, 'Vous avez déjà répondu.');
+          const base=priceCents;
           const offerId = id();
-          run('INSERT INTO offers (id,job_id,member_id,price,message,created_at,price_cents) VALUES (?,?,?,?,?,?,?)', offerId, job.id, m.id, priceCents / 100, message, now(), priceCents);
+          run('INSERT INTO offers (id,job_id,member_id,price,message,created_at,price_cents,quote_data) VALUES (?,?,?,?,?,?,?,?)', offerId, job.id, m.id, base / 100, message, now(), base,quote?JSON.stringify(quote):null);
           notify(job.owner_id, 'Nouvelle proposition pour : ' + job.title);
           return send(201, { id: offerId });
         }
@@ -464,7 +505,8 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           const trades = JSON.parse(m.trades);
           const canOffer = (allowIndividuals || m.kind === 'professionnel') &&
             (!requireApproval || m.kind !== 'professionnel' || m.professional_status === 'approved');
-          const opportunities = canOffer && trades.length ? query(`SELECT j.id,j.category,j.city,j.title,j.description,j.created_at
+          const opportunities = canOffer && trades.length ? query(`SELECT j.id,j.category,j.city,j.title,j.description,j.created_at,j.urgency,j.materials,
+            CASE WHEN j.share_budget=1 THEN j.budget_min_cents END AS budget_min_cents,CASE WHEN j.share_budget=1 THEN j.budget_max_cents END AS budget_max_cents
             FROM jobs j WHERE j.status='open' AND j.recipient_id IS NULL AND j.owner_id!=?
             AND j.category IN (SELECT value FROM json_each(?))
             AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.job_id=j.id AND o.member_id=?)
@@ -481,7 +523,8 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           const m = requireMember(req);
           const jobs = query('SELECT j.id,j.category,j.city,j.title,j.description,j.status,j.selected_offer,j.created_at,p.status AS payment_status,r.job_id AS reviewed FROM jobs j LEFT JOIN payment_orders p ON p.job_id=j.id LEFT JOIN reviews r ON r.job_id=j.id WHERE j.owner_id=? ORDER BY j.created_at DESC', m.id);
           const incoming = query('SELECT id,category,city,title,description,status,created_at FROM jobs WHERE recipient_id=? ORDER BY created_at DESC', m.id);
-          const offers = query(`SELECT o.id,o.job_id,o.price,o.price_cents,o.message,o.created_at,j.title,j.status,j.selected_offer,j.owner_id,pay.status AS payment_status,
+          const offers = query(`SELECT o.id,o.job_id,o.price,o.price_cents,o.message,o.created_at,(o.quote_data IS NOT NULL) AS has_quote,
+            j.title,j.status,j.selected_offer,j.selected_option_id,j.selected_price_cents,j.owner_id,pay.status AS payment_status,
             a.name AS author_name,p.name AS provider_name FROM offers o JOIN jobs j ON j.id=o.job_id
             JOIN members a ON a.id=j.owner_id JOIN members p ON p.id=o.member_id
             LEFT JOIN payment_orders pay ON pay.job_id=j.id
@@ -504,15 +547,17 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           if (j.owner_id !== m.id) throw fail(403, 'Action réservée à l’auteur.');
           if (action[2] === 'select') {
             if (!payments.enabled) throw fail(503, 'Le paiement doit être configuré avant de sélectionner un devis.');
-            const offer = one('SELECT id,member_id,price_cents FROM offers WHERE id=? AND job_id=?', text(input.offerId, 50), j.id);
+            const offer = one('SELECT id,member_id,price_cents,quote_data FROM offers WHERE id=? AND job_id=?', text(input.offerId, 50), j.id);
             if (j.status !== 'open' || !offer) throw fail(400, 'Proposition indisponible.');
-            if (offer.price_cents < 50) throw fail(400, 'Le montant du devis est invalide.');
+            let selection;
+            try { selection=selectQuote(offer,input.optionId,input.extras ?? []); } catch (e) { throw fail(400,e.message); }
             const provider = one('SELECT m.* FROM members m WHERE m.id=? AND m.verified_at IS NOT NULL AND ' + eligible,
               offer.member_id, Number(requireApproval), Number(allowIndividuals));
             if (!provider || !JSON.parse(provider.trades).includes(j.category)) throw fail(409, 'Ce prestataire n’est plus disponible pour ce métier.');
             if (!one('SELECT member_id FROM payment_accounts WHERE member_id=?', offer.member_id)) throw fail(409, 'Le prestataire doit activer son compte de paiement avant la sélection.');
             if (!(await payments.accountStatus(offer.member_id)).ready) throw fail(409, 'Le prestataire doit terminer la configuration de son compte de paiement.');
-            const assigned = run("UPDATE jobs SET status='assigned',selected_offer=? WHERE id=? AND status='open'", offer.id, j.id);
+            const assigned = run("UPDATE jobs SET status='assigned',selected_offer=?,selected_option_id=?,selected_extras=?,selected_price_cents=? WHERE id=? AND status='open'",
+              offer.id,selection.optionId,JSON.stringify(selection.extras),selection.total,j.id);
             if (!assigned.changes) throw fail(409, 'Cette demande a déjà été attribuée.');
             notify(offer.member_id, 'Votre proposition a été choisie : ' + j.title);
           } else if (action[2] === 'complete') {
@@ -536,6 +581,12 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
             run('INSERT INTO reviews (job_id,reviewer_id,provider_id,rating,comment,created_at,public_id) VALUES (?,?,?,?,?,?,?)', j.id, m.id, o.member_id, rating, comment, now(), id());
           }
           return send(200, { ok:true });
+        }
+        const quoteDetail = path.match(/^\/api\/offers\/([a-f0-9-]+)\/quote$/);
+        if (req.method === 'GET' && quoteDetail) {
+          const m=requireMember(req), offer=offerAccess(quoteDetail[1],m);
+          const selected=offer.selected_offer===offer.id ? selectQuote(offer,offer.selected_option_id || 'legacy',JSON.parse(offer.selected_extras || '[]')) : null;
+          return send(200,{title:offer.title,message:offer.message,formulas:offerFormulas(offer),selected});
         }
         const thread = path.match(/^\/api\/offers\/([a-f0-9-]+)\/messages$/);
         if (thread && (req.method === 'GET' || req.method === 'POST')) {

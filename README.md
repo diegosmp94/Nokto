@@ -4,6 +4,14 @@ Plateforme de mise en relation de particuliers et de prestataires pour des inter
 
 ## Fonctionnalités
 
+### Prix, budgets et devis
+
+Le particulier peut renseigner une fourchette de budget, un délai et la personne chargée des fournitures. Le budget reste privé sauf si le particulier choisit explicitement de le partager. Il peut comparer les formules par prix total, délai ou note, filtrer selon son budget et sélectionner des options.
+
+Le prestataire peut préparer jusqu’à cinq formules, avec des lignes chiffrées, des options facultatives, un délai, une remise et un taux de TVA applicable à la formule. Le simulateur local aide à calculer un prix de vente à partir des coûts, de la majoration, de la remise et de la TVA renseignés. Les coûts internes restent dans le navigateur. Les formules envoyées sont figées. Le serveur recalcule le prix retenu en centimes et le paiement utilise ce montant. La commission NOKTO de 10 % est incluse dans le total payé. Les devis forfaitaires antérieurs restent utilisables.
+
+La rubrique Analyse des prix de l’administration affiche les répartitions des premières formules proposées et des prestations payées sur 90 jours, pour les demandes publiques. Une catégorie apparaît à partir de cinq prestataires distincts. Les percentiles sont calculés sur les observations, sans ajustement automatique des prix. Les périmètres des prestations peuvent différer. Le taux de TVA doit être renseigné selon la situation du prestataire. Le calcul actuel applique un taux unique par formule.
+
 - Annuaire public, recherche par métier et ville, pagination et profils partageables.
 - Comptes particuliers et professionnels, confirmation de l’adresse e-mail, récupération du mot de passe et gestion du profil.
 - Demandes publiques ou privées, devis, messagerie et suivi dans un tableau de bord.

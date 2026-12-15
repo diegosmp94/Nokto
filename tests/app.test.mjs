@@ -107,6 +107,30 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     assert.equal((await call('/jobs/' + direct.data.id, { cookie:outsider.cookie })).status, 404);
     assert.equal((await call('/dashboard', { cookie:provider.cookie })).data.incoming.length, 1);
     assert.equal((await post('/jobs/' + direct.data.id + '/offers', { price:50, message:'Disponible demain.' }, outsider)).status, 404);
+    const budgeted=await post('/jobs',{...job,title:'Réparer une canalisation',budgetMinCents:10000,budgetMaxCents:20000,
+      shareBudget:false,urgency:'semaine',materials:'prestataire'},owner);
+    assert.equal(budgeted.status,201);
+    const publicJob=await call('/jobs/'+budgeted.data.id);
+    assert.equal(publicJob.data.budget_max_cents,null);
+    assert.equal((await call('/jobs/'+budgeted.data.id,{cookie:owner.cookie})).data.budget_max_cents,20000);
+    assert.equal((await post('/jobs',{...job,budgetMinCents:30000,budgetMaxCents:10000},owner)).status,400);
+    const structured=await post('/jobs/'+budgeted.data.id+'/offers',{message:'Intervention et fournitures détaillées.',
+      formulas:[{label:'Standard',days:2,discountBps:1000,taxBps:2000,lines:[
+        {label:'Main-d’œuvre',quantityMilli:1000,unitCents:10000,optional:false},
+        {label:'Fournitures',quantityMilli:1000,unitCents:2000,optional:true}]}]},provider);
+    assert.equal(structured.status,201);
+    assert.equal((await call('/jobs/'+budgeted.data.id+'/quotes',{cookie:outsider.cookie})).status,404);
+    const comparison=await call('/jobs/'+budgeted.data.id+'/quotes',{cookie:owner.cookie});
+    const option=comparison.data.offers[0].formulas[0];
+    assert.equal(option.lines.length,2);
+    assert.equal((await post('/jobs/'+budgeted.data.id+'/select',{offerId:structured.data.id,optionId:option.id,extras:['forged']},owner)).status,400);
+    assert.equal((await post('/jobs/'+budgeted.data.id+'/select',{offerId:structured.data.id,optionId:option.id,extras:[option.lines[1].id],total:1},owner)).status,200);
+    const detail=await call('/offers/'+structured.data.id+'/quote',{cookie:provider.cookie});
+    assert.equal(detail.data.selected.total,12960);
+    assert.equal((await call('/offers/'+structured.data.id+'/quote',{cookie:outsider.cookie})).status,404);
+    assert.equal((await post('/jobs/'+budgeted.data.id+'/checkout',{},owner)).status,200);
+    assert.equal(checkoutFields.get('line_items[0][price_data][unit_amount]'),'12960');
+    assert.equal(checkoutFields.get('payment_intent_data[application_fee_amount]'),'1296');
     assert.equal((await post('/support', { email:'client@example.org', category:'donnees', body:'Je souhaite exercer mon droit d’accès.' })).status, 201);
     assert.equal((await post('/forgot', { email:'Client@example.org' })).status, 200);
     const reset = mail.at(-1).body.match(/#reset=([a-f0-9]{64})/)[1];
