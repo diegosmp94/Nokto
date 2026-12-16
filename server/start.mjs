@@ -1,6 +1,7 @@
 import { createApp } from './app.mjs';
 import { loadBusiness } from './config.mjs';
 import { createMailer } from './mail.mjs';
+import { loadPlatformBilling } from './platform-config.mjs';
 
 const production = process.env.NODE_ENV === 'production';
 const origin = process.env.PUBLIC_ORIGIN || '';
@@ -10,8 +11,9 @@ if (production && (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK
 if (production && !/^sk_live_/.test(process.env.STRIPE_SECRET_KEY) && process.env.STRIPE_TEST_MODE !== 'true') {
   throw new Error('Use a live Stripe key for production or explicitly set STRIPE_TEST_MODE=true for staging.');
 }
+const business=loadBusiness();
 const server = await createApp({
-  business:loadBusiness(), origin, production, mailer:createMailer({ production }),
+  business,platformBilling:loadPlatformBilling(business), origin, production, mailer:createMailer({ production }),
   allowIndividuals:true, requireApproval:production, dbPath:process.env.REQUEST_DB || undefined
 });
 const port = Number(process.env.PORT || 3000);

@@ -19,9 +19,50 @@
     {id:id(21),job_id:id(11),title:'Monter une bibliothèque',author_name:'Morgan Démo',mine:false,status:'assigned',price_cents:12000}
   ];
   const messages=new Map(), categories=['Plomberie','Électricité','Menuiserie','Montage de meubles','Installation de cuisine','Autres services'];
+  const slots=[{id:id(70),startsAt:new Date(Date.now()+86400000).toISOString(),
+    endsAt:new Date(Date.now()+86400000+3*3600000).toISOString()}];
+  const bookings=[], disputes=[], documents=[{id:id(71),number:'NK-DEMO-000001',kind:'final',title:'Monter une bibliothèque',createdAt:ago(3)}];
+  let billingProfile=null;
   let unread=2, serial=100;
   window.NOKTO_WORKSPACE_DEMO=async (path,method,body) => {
     if (path==='/me') return {member};
+    if (path==='/billing/profile') {
+      if(method==='POST')billingProfile={...body,mandateAt:body.mandate?new Date().toISOString():null};
+      return {profile:billingProfile};
+    }
+    if (path==='/billing/documents') return {items:documents};
+    if (path==='/calendar') {
+      if(method==='POST'){slots.push({id:id(serial++),...body});return {ok:true};}
+      return {slots,bookings};
+    }
+    if (/^\/calendar\/[^/]+\/remove$/.test(path) && method==='POST') {
+      const i=slots.findIndex(s=>s.id===path.split('/')[2]);if(i>=0)slots.splice(i,1);return {ok:true};
+    }
+    if (path==='/operations') return {items:[
+      {id:id(11),title:'Monter une bibliothèque',status:'completed',payment_status:'paid',
+        dispute_id:disputes[0]?.id,dispute_status:disputes[0]?.status},
+      {id:id(15),title:'Installer une étagère',status:'assigned',payment_status:'paid'}]};
+    const bookingMatch=path.match(/^\/jobs\/([^/]+)\/booking(?:\/(cancel))?(?:\?duration=(\d+))?$/);
+    if(bookingMatch) {
+      const jobId=bookingMatch[1],duration=Number(bookingMatch[3] || body?.durationMinutes || 60);
+      let b=bookings.find(x=>x.jobId===jobId && x.status==='booked');
+      if(method==='POST' && bookingMatch[2]){if(b)b.status='cancelled';return {ok:true};}
+      if(method==='POST'){
+        b={id:id(serial++),jobId,slotId:body.slotId,startsAt:body.startsAt,
+          endsAt:new Date(Date.parse(body.startsAt)+duration*60000).toISOString(),status:'booked',title:'Installer une étagère'};
+        bookings.push(b);return {ok:true};
+      }
+      const options=slots.filter(s=>Date.parse(s.endsAt)-Date.parse(s.startsAt)>=duration*60000)
+        .map(s=>({slotId:s.id,startsAt:s.startsAt,endsAt:new Date(Date.parse(s.startsAt)+duration*60000).toISOString()}));
+      return {booking:b || null,options,canBook:!b,canCancel:Boolean(b)};
+    }
+    const disputeMatch=path.match(/^\/jobs\/([^/]+)\/dispute$/);
+    if(disputeMatch){
+      let d=disputes.find(x=>x.jobId===disputeMatch[1]);
+      if(method==='POST'){d={id:id(serial++),jobId:disputeMatch[1],status:'open',reason:body.reason};disputes.push(d);}
+      return {dispute:d || null};
+    }
+
     if (path==='/dashboard') return {jobs,incoming,offers};
     if (path==='/workspace') return {canOffer:true,canPublish:true,opportunities,providerStats:{sent:offers.filter(o=>!o.mine).length,
       accepted:offers.filter(o=>!o.mine && o.status==='assigned').length,completed:0,reviewCount:8,rating:4.8}};

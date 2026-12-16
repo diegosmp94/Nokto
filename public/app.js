@@ -385,10 +385,10 @@ function myJobCard(job) {
   if (job.status === 'open') actions.append(btn('Annuler', () => {
     if (confirm('Annuler cette demande ?')) perform('/jobs/' + job.id + '/cancel');
   }, true));
-  if (job.status === 'assigned' && !job.payment_status?.match(/paid|review/)) actions.append(btn('Annuler le devis', () => {
+  if (job.status === 'assigned' && !['paid','partially_refunded','refunded','review'].includes(job.payment_status)) actions.append(btn('Annuler le devis', () => {
     if (confirm('Annuler ce devis avant paiement ?')) perform('/jobs/' + job.id + '/cancel');
   }, true));
-  if (job.status === 'assigned' && job.payment_status === 'paid') actions.append(btn('Marquer terminée', () => {
+  if (job.status === 'assigned' && ['paid','partially_refunded'].includes(job.payment_status)) actions.append(btn('Marquer terminée', () => {
     if (confirm('Confirmer que la prestation est terminée ?')) perform('/jobs/' + job.id + '/complete');
   }));
   if (job.status === 'completed' && !job.reviewed) actions.append(btn('Évaluer', () => reviewForm(job), true));
@@ -405,13 +405,13 @@ async function checkout(jobId) {
 function offerCard(o) {
   const actions = el('div', { class:'actions' }, btn('Détail du devis',()=>showQuote(o.id),true),btn('Échanger', () => thread(o.id), true));
   if (o.mine && o.status === 'open') actions.append(btn('Comparer les formules',()=>compareQuotes(o.job_id)));
-  if (o.mine && o.selected_offer === o.id && o.status === 'assigned' && !o.payment_status?.match(/paid|review/)) {
+  if (o.mine && o.selected_offer === o.id && o.status === 'assigned' && !['paid','partially_refunded','refunded','review'].includes(o.payment_status)) {
     actions.append(btn('Payer le devis', () => checkout(o.job_id)));
   }
   return el('article', { class:'job-card' },
     el('span', { class:'tag' }, labels[o.status] + (o.selected_offer === o.id ? ' · Proposition choisie' : '')),
     el('h3', {}, o.title), el('p', {}, (o.mine ? 'Prestataire : ' + o.provider_name : 'Demandeur : ' + o.author_name)),
-    ...(o.selected_offer === o.id ? [el('p', { class:'fine' }, o.payment_status === 'paid' ? 'Paiement confirmé' : o.payment_status === 'review' ? 'Paiement en cours de vérification' : 'Paiement à confirmer')] : []),
+    ...(o.selected_offer === o.id ? [el('p', { class:'fine' }, o.payment_status === 'paid' ? 'Paiement confirmé' : o.payment_status === 'partially_refunded' ? 'Remboursement partiel' : o.payment_status === 'refunded' ? 'Remboursé' : o.payment_status === 'review' ? 'Paiement en cours de vérification' : 'Paiement à confirmer')] : []),
     el('strong', { class:'price' }, euros(o.selected_offer===o.id ? (o.selected_price_cents ?? o.price_cents) : o.price_cents)), el('p', { class:'preserve' }, o.message), actions);
 }
 async function showQuote(offerId) {

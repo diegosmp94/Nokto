@@ -1,10 +1,11 @@
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import { marketInsights } from './insights.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const validId = value => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
-export function createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle, performance }) {
+export function createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle, performance,billing,calendar,disputes,delivery }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS admin_members (
       member_id TEXT PRIMARY KEY REFERENCES members(id), granted_at TEXT NOT NULL
@@ -63,7 +64,10 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
       const day = new Date(Date.now() - (13-i) * 86400000).toISOString().slice(0,10);
       return { day, count:days.find(d => d.day === day)?.n || 0 };
     });
-    const money = one("SELECT coalesce(sum(amount),0) AS volume,coalesce(sum(fee),0) AS fees FROM payment_orders WHERE status='paid'");
+    const money = one(`SELECT coalesce(sum(p.amount-coalesce(d.refund_amount,0)),0) AS volume,
+      coalesce(sum(p.fee-round(p.fee*1.0*coalesce(d.refund_amount,0)/p.amount)),0) AS fees
+      FROM payment_orders p LEFT JOIN service_disputes d ON d.order_id=p.id AND d.status='refunded'
+      WHERE p.status IN ('paid','partially_refunded')`);
     return {
       members:count('SELECT count(*) AS n FROM members WHERE verified_at IS NOT NULL AND suspended_at IS NULL'),
       openJobs:count("SELECT count(*) AS n FROM jobs WHERE status='open'"),
@@ -86,7 +90,7 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
     const ratings = one(`SELECT count(*) AS count,avg(r.rating) AS average FROM reviews r JOIN jobs j ON j.id=r.job_id
       WHERE j.created_at>=? AND j.recipient_id IS NULL AND r.hidden=0`, since);
     const paid = one(`SELECT count(*) AS count,coalesce(sum(p.amount),0) AS volume,coalesce(sum(p.fee),0) AS fees
-      FROM payment_orders p JOIN jobs j ON j.id=p.job_id WHERE j.created_at>=? AND j.recipient_id IS NULL AND p.status='paid'`, since);
+      FROM payment_orders p JOIN jobs j ON j.id=p.job_id WHERE j.created_at>=? AND j.recipient_id IS NULL AND p.status IN ('paid','partially_refunded')`, since);
     return {days:30,total:jobs.total,assigned:jobs.assigned || 0,completed:jobs.completed || 0,
       answered:response.answered,firstResponseMinutes:response.minutes === null ? null : Math.max(0,Math.round(response.minutes)),
       reviewCount:ratings.count,averageRating:ratings.average === null ? null : Math.round(ratings.average*10)/10,
@@ -173,6 +177,22 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
     if (req.method === 'GET' && path === '/api/admin/overview') return overview();
     if (req.method === 'GET' && path === '/api/admin/performance') {
       return { technical:performance.summarize(Number(url.searchParams.get('minutes'))), business:businessPerformance() };
+    }
+    if (req.method === 'GET' && path === '/api/admin/market') return marketInsights({db,billing,delivery},Number(url.searchParams.get('days')));
+    if (req.method === 'GET' && path === '/api/admin/disputes') return disputes.list(Number(url.searchParams.get('offset')));
+    const disputeDecision=path.match(/^\/api\/admin\/disputes\/([a-f0-9-]+)\/decision$/);
+    if (req.method==='POST' && disputeDecision) return disputes.decide(actor.id,disputeDecision[1],await readJson(req));
+    const retryMail=path.match(/^\/api\/admin\/notifications\/([a-f0-9-]+)\/retry$/);
+    if (req.method==='POST' && retryMail) {
+      const input=await readJson(req),reason=typeof input.reason==='string'?input.reason.trim().slice(0,500):'';
+      if(reason.length<5) throw fail(400,'Motif requis.');
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        if(!delivery.retry(retryMail[1])) throw fail(409,'Envoi introuvable ou déjà traité.');
+        run('INSERT INTO admin_audit VALUES (?,?,?,?,?,?)',randomUUID(),actor.id,'retry-notification',retryMail[1],reason,now());
+        db.exec('COMMIT');
+      } catch(e){db.exec('ROLLBACK');throw e;}
+      return {ok:true};
     }
     if (req.method === 'GET' && path === '/api/admin/pricing') return pricingPerformance();
     if (req.method === 'GET' && path === '/api/admin/list') {

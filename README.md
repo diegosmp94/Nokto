@@ -39,7 +39,7 @@ NOKTO crée une session Checkout sur son compte de plateforme avec une destinati
 
 Le prestataire ouvre son compte connecté depuis son tableau de bord et complète la procédure Stripe. Pour les professionnels, NOKTO valide préalablement le profil. Le client choisit un devis puis est redirigé vers Checkout. Seul un événement signé de Stripe confirme le paiement. Le retour du navigateur ne suffit pas à valider le paiement.
 
-Configurer les événements du compte de plateforme vers `/api/payments/webhook` avec `checkout.session.completed`, `charge.refunded` et `charge.dispute.created`. Le serveur contrôle la signature, le montant et la session. Les remboursements et contestations ouvrent un ticket pour examen. Les traiter dans Stripe, en examinant notamment la récupération des fonds transférés et de la commission. Prévoir une procédure de rapprochement et de remboursement avant ouverture.
+Configurer les événements du compte de plateforme vers `/api/payments/webhook` avec `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `refund.created`, `refund.updated`, `refund.failed`, `charge.refunded` et `charge.dispute.created`. Le serveur contrôle la signature, le montant et la session. Les contestations et remboursements externes ouvrent un ticket pour examen. Prévoir une procédure de rapprochement dans Stripe.
 
 Variables nécessaires
 
@@ -60,11 +60,35 @@ Copier `config/business.example.json` vers `config/business.json` et compléter 
 
 Les champs décrivent également le rôle de NOKTO, le classement, la modération, les réclamations, les conditions des utilisateurs et professionnels, les traitements de données et les transferts. Les pages légales utilisent ce fichier uniquement lorsqu’il est complet. La production refuse de démarrer sans cette configuration.
 
+La production demande aussi `config/platform-billing.json`, à copier depuis `config/platform-billing.example.json`. Le fichier contient les mentions fiscales de NOKTO, le traitement TTC de la commission à confirmer et le taux de TVA correspondant en points de base. Par exemple, 20 % correspond à 2000. Le fichier réel est ignoré par Git. Aucune valeur fiscale ne doit être choisie sans validation de l’exploitant. Le démarrage de production est bloqué si cette configuration manque ou est invalide.
+
+L’émission PDF et l’archivage en base ne constituent pas une intégration à une plateforme agréée de facturation électronique. Faire valider les mandats, la numérotation, les mentions, la fiscalité et les obligations de facturation électronique applicables avant lancement. Les anciennes prestations sans dossier de facturation demandent un traitement manuel. Sources de référence
+
+- [Mentions obligatoires sur une facture](https://entreprendre.service-public.gouv.fr/vosdroits/F31808)
+- [Remboursements Stripe](https://docs.stripe.com/api/refunds/create)
+- [Idempotence des e-mails Resend](https://resend.com/docs/dashboard/emails/idempotency-keys)
+
 Voir `docs/validation-juridique.md` pour la liste de vérification. La validation juridique et les durées réelles de conservation restent à la charge de l’exploitant.
 
 ## Administration
 
-La console se trouve à `/admin.html`. Elle propose un tableau de bord, les profils professionnels, les membres, les demandes publiques, les signalements, les avis, l’assistance, les paiements et le journal des décisions. Les actions de modération demandent un motif. Les paiements sont consultables dans la console. Les remboursements et contestations se traitent dans Stripe.
+La console se trouve à `/admin.html`. Elle propose un tableau de bord, les profils professionnels, les membres, les demandes publiques, les signalements, les avis, l’assistance, les paiements et le journal des décisions. Les actions de modération demandent un motif. Les paiements sont consultables dans la console. Les litiges se traitent dans la console, avec rapprochement Stripe si nécessaire.
+
+### Facturation, créneaux et litiges
+
+Les espaces membres proposent les rubriques Facturation, Créneaux ou Disponibilités et Litiges. Un professionnel renseigne ses données fiscales et peut autoriser l’émission de ses factures de prestations par NOKTO. Le demandeur complète également son profil de facturation avant la sélection d’un devis professionnel. Un particulier prestataire reçoit un reçu de paiement. Ses coordonnées privées de facturation servent à établir les documents de commission NOKTO lorsque cette facturation est configurée.
+
+Le paiement confirmé crée une facture d’acompte et, pour les professionnels, la fin de la prestation crée une facture de solde. Les PDF sont conservés avec les données figées et une numérotation dédiée par SIREN. Les commissions NOKTO et les avoirs après remboursement disposent de documents séparés. Les participants ne peuvent télécharger que leurs documents. La facturation suppose une configuration fiscale exacte et un mandat valable.
+
+Les prestataires ajoutent des plages jusqu’à 90 jours à l’avance. Après paiement, le demandeur choisit une durée et réserve un créneau disponible. Les chevauchements sont bloqués. Les deux participants peuvent annuler un créneau avant son début.
+
+Les participants peuvent ouvrir un litige sur une prestation payée. Un administrateur avec session élevée examine le motif, refuse ou autorise un remboursement total ou partiel. Stripe traite le remboursement avec inversion proportionnelle du transfert et de la commission. Une tentative interrompue peut être actualisée avec la même clé d’idempotence pendant 20 heures. Les échecs et dossiers anciens nécessitent un rapprochement manuel dans Stripe. Le remboursement intégral annule une réservation future et une demande encore attribuée.
+
+Les notifications de transaction sont conservées dans l’espace membre et mises en file pour envoi par e-mail. Les tentatives sont persistantes, avec relances espacées et suivi des échecs dans la console. L’envoi réel nécessite Resend et un expéditeur validé.
+
+### Activité et finances
+
+La console affiche les demandes, conversions, devis, volumes, remboursements et commissions sur 7, 30 ou 90 jours. Les commissions affichées après remboursements restent calculées avant les frais Stripe. Les indicateurs incluent les créneaux à venir, les litiges, les paiements à vérifier, les dossiers anciens sans facturation et les e-mails en échec.
 
 ### Performance
 
@@ -114,7 +138,8 @@ L’application nécessite un serveur Node.js avec un disque persistant et un ac
 docker build -t nokto .
 docker run --env-file .env -p 3000:3000 \
   -v nokto-data:/app/data \
-  -v "$PWD/config/business.json:/app/config/business.json:ro" nokto
+  -v "$PWD/config/business.json:/app/config/business.json:ro" \
+  -v "$PWD/config/platform-billing.json:/app/config/platform-billing.json:ro" nokto
 ~~~
 
 Configurer le mandataire HTTPS et les secrets chez l’hébergeur. Le processus du conteneur doit pouvoir lire le fichier de configuration monté. Prévoir sauvegardes chiffrées, restauration testée, supervision et protection réseau. Le limiteur utilise l’adresse du pair réseau et doit être adapté à l’infrastructure du mandataire. Pour plusieurs instances ou un trafic important, prévoir une base et une limitation distribuées.

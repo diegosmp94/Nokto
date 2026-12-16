@@ -9,6 +9,10 @@ import { createMailer } from './mail.mjs';
 import { createPayments } from './payments.mjs';
 import { createAdminApi } from './admin-api.mjs';
 import { createPerformance } from './performance.mjs';
+import { createBilling } from './billing.mjs';
+import { createCalendar } from './calendar.mjs';
+import { createNotificationDelivery } from './notifications.mjs';
+import { createDisputes } from './disputes.mjs';
 import { normalizeQuote, calculateQuote, MAX_CENTS } from '../public/quote-core.js';
 import { offerFormulas, selectQuote } from './quote-service.mjs';
 
@@ -81,10 +85,11 @@ function profileFields(input) {
   if (name.length < 2 || city.length < 2) throw fail(400, 'Indiquez un nom et une ville.');
   return { name, city, trades, kind, businessName:kind === 'professionnel' ? businessName : '', businessAddress:kind === 'professionnel' ? businessAddress : '', siret:kind === 'professionnel' ? siret : '' };
 }
-export async function createApp({ publicDir = resolve('public'), dbPath = resolve('data/nokto.sqlite'), business = null, origin = '', production = false, mailer, allowIndividuals = true, requireApproval = production, paymentOptions = {} } = {}) {
+export async function createApp({ publicDir = resolve('public'), dbPath = resolve('data/nokto.sqlite'), business = null, origin = '', production = false, mailer, platformBilling = null, allowIndividuals = true, requireApproval = production, paymentOptions = {}, notificationWorker = true } = {}) {
   if (production && (!business || !/^https:\/\/[^/]+$/.test(origin))) throw new Error('Production requires business configuration and HTTPS public origin.');
   if (dbPath !== ':memory:') await mkdir(resolve(dbPath, '..'), { recursive: true, mode: 0o700 });
   if (production && !mailer) throw new Error('Production requires a configured mailer.');
+  if (production && !platformBilling) throw new Error('Production requires validated platform billing configuration.');
   const sendMail = mailer || createMailer();
   const db = new DatabaseSync(dbPath);
   db.function('search_text', { deterministic:true }, searchText);
@@ -172,12 +177,21 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
   const root = resolve(publicDir);
   const termsHash = business ? digest([business.terms, business.professionalTerms, business.platformRole].join('\\n')) : '';
   const eligible = "(m.suspended_at IS NULL AND (m.kind='professionnel' AND (?=0 OR m.professional_status='approved') OR m.kind='particulier' AND ?=1))";
+  const delivery=createNotificationDelivery({db,sendMail,origin,enabled:notificationWorker});
   function notify(memberId, body) {
-    run('INSERT INTO notifications VALUES (?,?,?,?,NULL)', id(), memberId, body, now());
+    const notificationId=id();
+    run('INSERT INTO notifications VALUES (?,?,?,?,NULL)', notificationId, memberId, body, now());
+    delivery.enqueue(notificationId,memberId);
   }
-  const payments = createPayments({ db, origin:origin || 'http://127.0.0.1:3000', notify, ...paymentOptions });
+  const billing=createBilling({db,platformBilling});
+  let disputes;
+  const payments = createPayments({ db, origin:origin || 'http://127.0.0.1:3000', notify,
+    onPayment:jobId=>billing.onPayment(jobId),onRefundEvent:refund=>disputes.applyRefund(refund),...paymentOptions });
+  const calendar=createCalendar({db,notify});
+  disputes=createDisputes({db,notify,payments,billing});
   const performance = createPerformance();
-  const admin = createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle, performance });
+  const admin = createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle,
+    performance,billing,calendar,disputes,delivery });
   const limits = new Map();
   function throttle(req, key, max) {
     const t = Date.now(), bucketKey = (req.socket.remoteAddress || 'unknown') + ':' + key;
@@ -311,6 +325,55 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           const m = member(req);
           return send(200, { member: m ? { ...publicMember(m), email: m.email } : null });
         }
+        if (path === '/api/billing/profile' && (req.method==='GET' || req.method==='POST')) {
+          const m=requireMember(req);
+          if (req.method==='GET') return send(200,{profile:billing.profile(m.id)});
+          return send(200,{profile:billing.saveProfile(m,await readJson(req))});
+        }
+        if (req.method==='GET' && path==='/api/billing/documents') {
+          const m=requireMember(req); return send(200,{items:billing.list(m.id)});
+        }
+        const documentMatch=path.match(/^\/api\/billing\/documents\/([a-f0-9-]+)$/);
+        if (req.method==='GET' && documentMatch) {
+          const m=requireMember(req), doc=billing.document(m.id,documentMatch[1]), pdf=doc.pdf;
+          res.writeHead(200,{...securityHeaders,'Content-Type':'application/pdf','Cache-Control':'no-store',
+            'Content-Disposition':'attachment; filename="'+doc.number.replace(/[^A-Z0-9-]/g,'')+'.pdf"','Content-Length':pdf.length});
+          return res.end(pdf);
+        }
+        if (path==='/api/calendar' && (req.method==='GET' || req.method==='POST')) {
+          const m=requireMember(req);
+          if (req.method==='GET') return send(200,calendar.own(m.id));
+          if ((!allowIndividuals && m.kind!=='professionnel') ||
+            (requireApproval && m.kind==='professionnel' && m.professional_status!=='approved'))
+            throw fail(403,'Profil prestataire autorisé requis.');
+          return send(201,calendar.add(m,await readJson(req)));
+        }
+        const removeSlot=path.match(/^\/api\/calendar\/([a-f0-9-]+)\/remove$/);
+        if (req.method==='POST' && removeSlot) {
+          const m=requireMember(req); await readJson(req); return send(200,calendar.remove(m.id,removeSlot[1]));
+        }
+        const bookingMatch=path.match(/^\/api\/jobs\/([a-f0-9-]+)\/booking(?:\/(cancel))?$/);
+        if (bookingMatch) {
+          const m=requireMember(req);
+          if (req.method==='GET' && !bookingMatch[2]) return send(200,calendar.view(m.id,bookingMatch[1],Number(url.searchParams.get('duration') || 60)));
+          if (req.method==='POST') {
+            const input=await readJson(req);
+            return send(200,bookingMatch[2]?calendar.cancel(m.id,bookingMatch[1]):calendar.book(m.id,bookingMatch[1],input));
+          }
+        }
+        const disputeMatch=path.match(/^\/api\/jobs\/([a-f0-9-]+)\/dispute$/);
+        if (disputeMatch && (req.method==='GET' || req.method==='POST')) {
+          const m=requireMember(req);
+          if (req.method==='GET') return send(200,{dispute:disputes.view(m.id,disputeMatch[1])});
+          return send(201,disputes.open(m.id,disputeMatch[1],await readJson(req)));
+        }
+        if (req.method==='GET' && path==='/api/operations') {
+          const m=requireMember(req);
+          return send(200,{items:query(`SELECT j.id,j.title,j.status,p.status AS payment_status,
+            d.id AS dispute_id,d.status AS dispute_status FROM payment_orders p JOIN jobs j ON j.id=p.job_id
+            LEFT JOIN service_disputes d ON d.job_id=j.id WHERE p.owner_id=? OR p.provider_id=?
+            ORDER BY j.created_at DESC LIMIT 100`,m.id,m.id)});
+        }
         if (req.method === 'GET' && path === '/api/notifications') {
           const m = requireMember(req);
           const items = query('SELECT id,body,created_at,read_at FROM notifications WHERE member_id=? ORDER BY created_at DESC, rowid DESC LIMIT 50', m.id);
@@ -414,6 +477,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           const changed = m.siret !== p.siret || m.business_name !== p.businessName || m.business_address !== p.businessAddress || m.kind !== p.kind;
           run('UPDATE members SET name=?,city=?,trades=?,kind=?,business_name=?,business_address=?,siret=?,professional_status=? WHERE id=?',
             p.name, p.city, JSON.stringify(p.trades), p.kind, p.businessName, p.businessAddress, p.siret, changed ? 'pending' : m.professional_status, m.id);
+          if (changed) billing.invalidate(m.id);
           return send(200, { member:{ ...publicMember(m), id:m.id, email:m.email, ...p, professionalStatus:changed ? 'pending' : m.professional_status } });
         }
         if (req.method === 'GET' && path === '/api/payment-account') {
@@ -560,14 +624,34 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
             if (!provider || !JSON.parse(provider.trades).includes(j.category)) throw fail(409, 'Ce prestataire n’est plus disponible pour ce métier.');
             if (!one('SELECT member_id FROM payment_accounts WHERE member_id=?', offer.member_id)) throw fail(409, 'Le prestataire doit activer son compte de paiement avant la sélection.');
             if (!(await payments.accountStatus(offer.member_id)).ready) throw fail(409, 'Le prestataire doit terminer la configuration de son compte de paiement.');
-            const assigned = run("UPDATE jobs SET status='assigned',selected_offer=?,selected_option_id=?,selected_extras=?,selected_price_cents=? WHERE id=? AND status='open'",
-              offer.id,selection.optionId,JSON.stringify(selection.extras),selection.total,j.id);
-            if (!assigned.changes) throw fail(409, 'Cette demande a déjà été attribuée.');
-            notify(offer.member_id, 'Votre proposition a été choisie : ' + j.title);
+            const freshProvider=one('SELECT m.* FROM members m WHERE m.id=? AND m.verified_at IS NOT NULL AND '+eligible,
+              offer.member_id,Number(requireApproval),Number(allowIndividuals));
+            const freshClient=one('SELECT * FROM members WHERE id=? AND suspended_at IS NULL',m.id);
+            if (!freshProvider || !freshClient || !JSON.parse(freshProvider.trades).includes(j.category))
+              throw fail(409,'Les profils ont changé. Vérifiez le devis.');
+            const option=offerFormulas(offer).find(o=>o.id===selection.optionId);
+            const snapshot=billing.prepare(j,freshProvider,freshClient,selection,option);
+            db.exec('BEGIN IMMEDIATE');
+            try {
+              const assigned = run("UPDATE jobs SET status='assigned',selected_offer=?,selected_option_id=?,selected_extras=?,selected_price_cents=? WHERE id=? AND status='open'",
+                offer.id,selection.optionId,JSON.stringify(selection.extras),selection.total,j.id);
+              if (!assigned.changes) throw fail(409, 'Cette demande a déjà été attribuée.');
+              billing.saveSnapshot(j.id,snapshot);
+              notify(offer.member_id, 'Votre proposition a été choisie : ' + j.title);
+              db.exec('COMMIT');
+            } catch (e) { db.exec('ROLLBACK'); throw e; }
           } else if (action[2] === 'complete') {
             if (j.status !== 'assigned') throw fail(400, 'Demande non attribuée.');
-            if (one('SELECT status FROM payment_orders WHERE job_id=?', j.id)?.status !== 'paid') throw fail(409, 'Le paiement doit être confirmé avant de terminer la prestation.');
-            run("UPDATE jobs SET status='completed' WHERE id=?", j.id);
+            if (!['paid','partially_refunded'].includes(one('SELECT status FROM payment_orders WHERE job_id=?', j.id)?.status)) throw fail(409, 'Le paiement doit être confirmé avant de terminer la prestation.');
+            db.exec('BEGIN IMMEDIATE');
+            try {
+              run("UPDATE jobs SET status='completed' WHERE id=? AND status='assigned'", j.id);
+              billing.onComplete(j.id);
+              calendar.completeJob(j.id);
+              const provider=one('SELECT member_id FROM offers WHERE id=?',j.selected_offer);
+              if (provider) notify(provider.member_id,'La prestation est terminée : '+j.title);
+              db.exec('COMMIT');
+            } catch(e) { db.exec('ROLLBACK'); throw e; }
           } else if (action[2] === 'cancel') {
             if (!['open','assigned'].includes(j.status)) throw fail(400, 'Cette demande ne peut plus être annulée.');
             if (j.status === 'assigned') {
@@ -577,6 +661,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
               catch (error) { run("UPDATE jobs SET status='assigned' WHERE id=? AND status='cancelling'", j.id); throw error; }
             }
             run("UPDATE jobs SET status='cancelled' WHERE id=?", j.id);
+            calendar.cancelJob(j.id);
           } else if (action[2] === 'review') {
             const rating = Number(input.rating), comment = text(input.comment, 500);
             const o = one('SELECT member_id FROM offers WHERE id=?', j.selected_offer || '');
@@ -618,6 +703,6 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
       else res.end();
     }
   });
-  server.on('close', () => { performance.close(); db.close(); });
+  server.on('close', () => { delivery.close(); performance.close(); db.close(); });
   return server;
 }

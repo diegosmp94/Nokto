@@ -21,8 +21,10 @@
   const tickets = [{id:id(41),email:'client@example.org',category:'aide',body:'Question sur une demande de devis.',status:'open',created_at:ago(1)}];
   const payments = [{id:id(51),title:'Monter une bibliothèque',amount:24000,fee:2400,status:'paid'}];
   const audit = [{id:id(61),action:'approve-provider',actor:'Administration démo',reason:'Profil de démonstration vérifié',created_at:ago(3)}];
+  const disputes=[{id:id(71),title:'Monter une bibliothèque',amount:24000,reason:'Une pièce manque dans le montage réalisé.',
+    status:'open',created_at:ago(1)}];
   const lists = { providers,members,jobs,reports,reviews,tickets,payments,audit };
-  let elevated = true, auditId = 100;
+  let elevated = true, auditId = 100, failedMail=true;
   const labels = { 'approve-provider':'approved','reject-provider':'rejected' };
   const lower = x => String(x ?? '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   window.NOKTO_ADMIN_DEMO = async (path, method, body) => {
@@ -46,6 +48,17 @@
         business:{days:30,total:12,assigned:8,completed:6,answered:10,firstResponseMinutes:24,
           reviewCount:5,averageRating:4.8,paid:6,volume:144000,fees:14400}};
     }
+    if(route==='market') return {jobs:{total:18,assigned:12,completed:8,cancelled:2},quotes:{total:28,covered:15},
+      finance:{payments:8,gross:216000,fees:21600,refunds:12000,feeRefunds:1200},
+      categories:[{category:'Plomberie',jobs:10,assigned:7,completed:5},{category:'Menuiserie',jobs:8,assigned:5,completed:3}],
+      operations:{disputes:disputes.filter(d=>d.status==='open').length,upcomingBookings:3,paymentsToReview:0,legacyBilling:0},
+      delivery:{pending:2,failed:failedMail?1:0},failures:failedMail?[{id:id(72),created_at:ago(1),attempts:8}]:[]};
+    if(route==='disputes')return {items:disputes};
+    if(/^disputes\/[^/]+\/decision$/.test(route) && method==='POST'){
+      const d=disputes.find(x=>x.id===route.split('/')[1]);if(!d)throw new Error('Litige introuvable.');
+      d.status=body.decision==='reject'?'rejected':'refunded';return {status:d.status};
+    }
+    if(/^notifications\/[^/]+\/retry$/.test(route) && method==='POST'){failedMail=false;return {ok:true};}
     if (route === 'pricing') return {days:90,
       quotes:[{category:'Plomberie',n:24,providers:8,p25:12000,p50:18500,p75:26000},
         {category:'Menuiserie',n:18,providers:7,p25:21000,p50:31000,p75:42000}],

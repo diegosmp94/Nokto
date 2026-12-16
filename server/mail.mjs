@@ -4,11 +4,11 @@ import { resolve } from 'node:path';
 
 export function createMailer({ production = false, apiKey = process.env.RESEND_API_KEY, from = process.env.MAIL_FROM, outbox = resolve('data/outbox') } = {}) {
   if (production && (!apiKey || !from)) throw new Error('Production requires RESEND_API_KEY and MAIL_FROM.');
-  return async function sendMail({ to, subject, body }) {
+  return async function sendMail({ to, subject, body, idempotencyKey }) {
     if (apiKey && from) {
       const response = await fetch('https://api.resend.com/emails', {
         method:'POST',
-        headers:{ Authorization:'Bearer ' + apiKey, 'Content-Type':'application/json' },
+        headers:{ Authorization:'Bearer ' + apiKey, 'Content-Type':'application/json', ...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{}) },
         body:JSON.stringify({ from, to:[to], subject, text:body }),
         signal:AbortSignal.timeout(10000)
       });

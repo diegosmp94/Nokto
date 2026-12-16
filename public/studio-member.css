@@ -182,3 +182,16 @@ dialog::backdrop { background:#211b3266; }
 .ws-primary,.ws-outline { border-radius:999px; }
 .ws-tag { border-radius:999px; }
 .ws-section-head { border:0; padding:0; }
+
+/* Créneaux, documents et litiges */
+.ws-operations { display:grid; gap:16px; }
+.ws-operation-panel { display:grid; gap:12px; }
+.ws-operation-panel form,.ws-operation-panel label { display:grid; gap:7px; }
+.ws-operation-panel form { max-width:620px; gap:12px; padding:14px 0; }
+.ws-operation-panel input,.ws-operation-panel select,.ws-operation-panel textarea {
+  border:1px solid var(--line); padding:10px; min-height:42px; background:white; color:var(--ink); width:100%;
+}
+.ws-operation-panel input[type="checkbox"],#ws-dialog input[type="checkbox"] { width:20px; min-height:20px; }
+.ws-operation-row { border-top:1px solid var(--line); padding:12px 0; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
+.ws-operation-row p { font-size:.9rem; }
+.ws-error { color:#a13028; }

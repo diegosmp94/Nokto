@@ -12,6 +12,7 @@ on:
       - 'public/espace.html'
       - 'public/studio-member.css'
       - 'public/workspace.js'
+      - 'public/operations-ui.js'
       - 'public/pricing.css'
       - 'public/prix.html'
       - 'public/prix.js'

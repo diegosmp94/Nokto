@@ -20,7 +20,7 @@ async function rawBody(req) {
   }
   return Buffer.concat(chunks);
 }
-export function createPayments({ db, origin, notify, secretKey = process.env.STRIPE_SECRET_KEY,
+export function createPayments({ db, origin, notify, onPayment=()=>{}, onRefundEvent=()=>false, secretKey = process.env.STRIPE_SECRET_KEY,
   webhookSecret = process.env.STRIPE_WEBHOOK_SECRET, fetcher = fetch } = {}) {
   const one = (sql, ...args) => db.prepare(sql).get(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -36,6 +36,8 @@ export function createPayments({ db, origin, notify, secretKey = process.env.STR
     );
     CREATE TABLE IF NOT EXISTS payment_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
   `);
+  if (!db.prepare('PRAGMA table_info(payment_orders)').all().some(c=>c.name==='paid_at'))
+    db.exec('ALTER TABLE payment_orders ADD COLUMN paid_at TEXT');
   const enabled = Boolean(secretKey && webhookSecret && origin);
   async function stripe(path, fields, idempotency) {
     if (!enabled) throw error(503, 'Le paiement est temporairement indisponible.');
@@ -107,7 +109,7 @@ export function createPayments({ db, origin, notify, secretKey = process.env.STR
       order = one('SELECT * FROM payment_orders WHERE id=?', order.id);
     }
     const session = await stripe('checkout/sessions', {
-      mode:'payment', 'payment_method_types[0]':'card', client_reference_id:order.id,
+      mode:'payment', client_reference_id:order.id,
       'line_items[0][price_data][currency]':'eur', 'line_items[0][price_data][unit_amount]':String(order.amount),
       'line_items[0][price_data][product_data][name]':'NOKTO · ' + job.title,
       'line_items[0][quantity]':'1', 'payment_intent_data[application_fee_amount]':String(order.fee),
@@ -128,6 +130,16 @@ export function createPayments({ db, origin, notify, secretKey = process.env.STR
     const result = run("UPDATE payment_orders SET status='cancelled' WHERE id=? AND status='pending'", order.id);
     if (!result.changes) throw error(409, 'Le paiement a changé de statut.');
   }
+  async function refund(order,amount,disputeId) {
+    if (!order.payment_intent || !/^pi_[a-zA-Z0-9]+$/.test(order.payment_intent) ||
+      !Number.isSafeInteger(amount) || amount<1 || amount>order.amount) throw error(400,'Remboursement invalide.');
+    return stripe('refunds',{payment_intent:order.payment_intent,amount:String(amount),reverse_transfer:'true',
+      refund_application_fee:'true','metadata[nokto_dispute]':disputeId},'nokto-refund-'+disputeId);
+  }
+  async function getRefund(refundId) {
+    if (!/^re_[a-zA-Z0-9]+$/.test(refundId || '')) throw error(400,'Référence invalide.');
+    return stripe('refunds/'+encodeURIComponent(refundId));
+  }
   async function webhook(req) {
     if (!enabled) throw error(503, 'Paiement non configuré.');
     const raw = await rawBody(req);
@@ -139,19 +151,29 @@ export function createPayments({ db, origin, notify, secretKey = process.env.STR
     const object = event.data?.object;
     db.exec('BEGIN IMMEDIATE');
     try {
-      if (event.type === 'checkout.session.completed' && object?.payment_status === 'paid') {
+      if (['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type) && object?.payment_status === 'paid') {
         const order = one('SELECT * FROM payment_orders WHERE id=?', object.client_reference_id || '');
         if (!order || order.session_id !== object.id || order.amount !== object.amount_total || object.currency !== 'eur' || typeof object.payment_intent !== 'string') {
           throw error(409, 'Paiement à rapprocher.');
         }
         if (order.status === 'pending') {
-          run("UPDATE payment_orders SET status='paid',payment_intent=? WHERE id=?", object.payment_intent, order.id);
+          run("UPDATE payment_orders SET status='paid',payment_intent=?,paid_at=? WHERE id=?", object.payment_intent, new Date().toISOString(), order.id);
+          onPayment(order.job_id);
           notify(order.owner_id, 'Votre paiement NOKTO est confirmé.');
           notify(order.provider_id, 'Le devis choisi a été payé.');
         }
+      } else if (event.type==='checkout.session.async_payment_failed' && object?.id) {
+        const order=one("SELECT * FROM payment_orders WHERE session_id=? AND status='pending'",object.id);
+        if (order) {
+          run('UPDATE payment_orders SET session_id=NULL,generation=generation+1 WHERE id=?',order.id);
+          notify(order.owner_id,'Le paiement n’a pas abouti. Vous pouvez réessayer depuis NOKTO.');
+        }
+      } else if (['refund.created','refund.updated','refund.failed'].includes(event.type)) {
+        onRefundEvent(object);
       } else if (['charge.refunded','charge.dispute.created'].includes(event.type) && typeof object?.payment_intent === 'string') {
         const order = one('SELECT * FROM payment_orders WHERE payment_intent=?', object.payment_intent);
-        if (order) {
+        const expected = event.type==='charge.refunded' && one("SELECT id FROM service_disputes WHERE order_id=? AND status IN ('refunding','refund_pending','refunded') AND refund_amount=?",order?.id || '',object.amount_refunded || 0);
+        if (order && !expected) {
           run("UPDATE payment_orders SET status='review' WHERE id=?", order.id);
           const member = one('SELECT email FROM members WHERE id=?', order.owner_id);
           run('INSERT INTO support_tickets VALUES (?,?,?,?,?,?,?)', randomUUID(), member.email, 'signalement',
@@ -164,5 +186,5 @@ export function createPayments({ db, origin, notify, secretKey = process.env.STR
     } catch (e) { db.exec('ROLLBACK'); throw e; }
     return { ok:true };
   }
-  return { enabled, accountStatus, onboarding, checkout, cancel, webhook };
+  return { enabled, accountStatus, onboarding, checkout, cancel, webhook, refund, getRefund };
 }

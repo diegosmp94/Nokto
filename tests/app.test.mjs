@@ -60,6 +60,10 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     const provider = await register('Artisan', ['Plomberie'], 'Créteil', {
       kind:'professionnel', businessName:'Atelier Test', businessAddress:'Adresse professionnelle test', siret:'12345678901234'
     });
+    const billingProfile={legalForm:'EI',vatMode:'exempt',exemption:'TVA non applicable, art. 293 B du CGI',
+      discountTerms:'Néant',lateTerms:'Trois fois le taux d’intérêt légal',mandate:true};
+    assert.equal((await post('/billing/profile',billingProfile,provider)).status,200);
+    assert.equal((await post('/billing/profile',{...billingProfile,mandate:false},owner)).status,200);
     const outsider = await register('Autre', ['Peinture','Plomberie']);
     const search = await call('/providers?category=Plomberie&city=creteil');
     assert.equal(search.data.total, 1);
@@ -126,6 +130,7 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     assert.equal(publicJob.data.budget_max_cents,null);
     assert.equal((await call('/jobs/'+budgeted.data.id,{cookie:owner.cookie})).data.budget_max_cents,20000);
     assert.equal((await post('/jobs',{...job,budgetMinCents:30000,budgetMaxCents:10000},owner)).status,400);
+    assert.equal((await post('/billing/profile',{...billingProfile,vatMode:'vat',vatNumber:'FRXX123456789'},provider)).status,200);
     const structured=await post('/jobs/'+budgeted.data.id+'/offers',{message:'Intervention et fournitures détaillées.',
       formulas:[{label:'Standard',days:2,discountBps:1000,taxBps:2000,lines:[
         {label:'Main-d’œuvre',billingUnit:'heure',quantityMilli:2000,unitCents:5000,optional:false},

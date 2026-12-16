@@ -4,6 +4,8 @@ const demo = document.documentElement.dataset.mode === 'demo';
 const sections = {
   overview:{ label:'Vue générale', group:'Pilotage', icon:'overview', description:'Activité, demandes et points à traiter.' },
   performance:{ label:'Performance', group:'Pilotage', icon:'history', description:'Santé technique et résultats de la place de marché.' },
+  market:{ label:'Activité et finances', group:'Pilotage', icon:'card', description:'Volumes, conversion, réservations et suivi des envois.' },
+  disputes:{ label:'Litiges', group:'Gestion', icon:'flag', description:'Examinez les litiges et les remboursements.' },
   pricing:{ label:'Analyse des prix', group:'Pilotage', icon:'card', description:'Répartition des prix observés par métier sur 90 jours.' },
   providers:{ label:'Prestataires', group:'Pilotage', icon:'shield', description:'Vérifiez les profils professionnels avant leur publication.', filters:['pending','approved','rejected'] },
   members:{ label:'Membres', group:'Pilotage', icon:'users', description:'Consultez les comptes et gérez les accès.' },
@@ -33,7 +35,8 @@ const descriptions = {
   'suspend-member':'Suspendre le compte', 'restore-member':'Réactiver le compte',
   'hide-job':'Masquer la demande', 'restore-job':'Restaurer la demande',
   'hide-review':'Masquer l’avis', 'restore-review':'Restaurer l’avis',
-  'close-ticket':'Clôturer le ticket', 'resolve-report':'Résoudre le signalement'
+  'close-ticket':'Clôturer le ticket', 'resolve-report':'Résoudre le signalement',
+  'retry-notification':'Relancer l’envoi', 'reject-dispute':'Refuser le remboursement', 'refund-dispute':'Autoriser le remboursement'
 };
 function el(tag, text = '', cls = '') {
   const n = document.createElement(tag); if (text !== '') n.textContent = String(text); if (cls) n.className = cls; return n;
@@ -63,7 +66,7 @@ async function accountApi(path, body) {
   const result = await r.json(); if (!r.ok) throw new Error(result.error || 'Connexion impossible.'); return result;
 }
 let section = 'overview', gateMode = 'login', pendingAction = null, offset = 0, search = '', filter = '', request = 0, toastTimer;
-let performanceMinutes = 15;
+let performanceMinutes = 15, marketDays = 30;
 function toast(message) {
   const t = $('#toast'); t.textContent = message; t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; },3500);
@@ -224,6 +227,71 @@ function renderPerformance(data) {
   browser.append(el('p','LCP mesure l’affichage du contenu principal. L’interaction maximale observée fournit une indication de réactivité.','fine'));
   root.replaceChildren(toolbar,health,metrics,activity,browser,business,routes);
 }
+function renderMarket(d) {
+  const root=$('#page-content'), toolbar=el('div','','performance-toolbar'), label=el('label','Période'), select=el('select');
+  for(const n of [7,30,90]){const o=el('option',n+' jours');o.value=String(n);select.append(o);}
+  select.value=String(marketDays);select.addEventListener('change',()=>{marketDays=Number(select.value);load();});
+  label.append(select);toolbar.append(label);
+  const metrics=el('div','','business-grid'), percent=(n,total)=>total?Math.round(n*100/total)+' %':'—';
+  for(const [name,value,detail] of [
+    ['Demandes',d.jobs.total,d.jobs.completed+' terminées'],
+    ['Attribution',percent(d.jobs.assigned,d.jobs.total),d.jobs.assigned+' attribuées ou terminées'],
+    ['Demandes avec devis',percent(d.quotes.covered,d.jobs.total),d.quotes.total+' devis envoyés'],
+    ['Volume payé',money(d.finance.gross),d.finance.payments+' paiements datés'],
+    ['Remboursements',money(d.finance.refunds),'Sur les paiements de la période'],
+    ['Commission après remboursements',money(d.finance.fees-d.finance.feeRefunds),'Avant frais Stripe']
+  ]){const c=el('div','','sensor-card');c.append(el('span',name),el('strong',value),el('small',detail));metrics.append(c);}
+  const ops=el('section','','panel');ops.append(el('h2','À surveiller'));
+  for(const [label,value] of [['Litiges à traiter',d.operations.disputes],['Réservations à venir',d.operations.upcomingBookings],
+    ['Paiements à vérifier',d.operations.paymentsToReview],['Paiements anciens sans dossier de facturation',d.operations.legacyBilling],
+    ['E-mails en attente',d.delivery.pending || 0],['E-mails en échec',d.delivery.failed || 0]]) {
+    const line=el('div','','finance-line');line.append(el('span',label),el('strong',value));ops.append(line);
+  }
+  ops.append(button('Voir les litiges',()=>{location.hash='disputes';}));
+  const category=el('section','','list-panel');category.append(el('h2','Activité par métier'));
+  category.append(d.categories.length?table(['Métier','Demandes','Attribuées','Terminées'],
+    d.categories.map(c=>[c.category,c.jobs,c.assigned,c.completed])):el('p','Aucune activité sur la période.','empty'));
+  const mail=el('section','','list-panel');mail.append(el('h2','Envois en échec'));
+  if(!d.failures.length)mail.append(el('p','Aucun envoi en échec.','empty'));
+  else mail.append(table(['Date','Tentatives','Action'],d.failures.map(f=>[date(f.created_at),f.attempts,
+    button('Relancer',()=>confirmAction('retry-notification',f))])));
+  root.replaceChildren(toolbar,metrics,ops,category,mail);
+}
+function renderDisputes(data) {
+  const root=$('#page-content'), panel=el('section','','list-panel');panel.append(el('h2','Dossiers de litige'));
+  if(!data.items.length)panel.append(el('p','Aucun litige pour le moment.','empty'));
+  else {
+    const names={open:'À examiner',rejected:'Refusé',refunding:'À rapprocher',refund_pending:'En cours',
+      refunded:'Remboursé',refund_failed:'Échec à vérifier'};
+    panel.append(table(['Prestation','Motif','Montant','Statut','Action'],data.items.map(d=>{
+      const actions=el('div');
+      if(d.status==='open')actions.append(button('Décider',()=>disputeDecision(d)));
+      if(['refunding','refund_pending'].includes(d.status))actions.append(button('Actualiser',()=>disputeDecision(d)));
+      return [itemTitle(d.title,date(d.created_at)),d.reason,money(d.amount),names[d.status] || d.status,actions];
+    })));
+  }
+  if(offset>0)panel.append(button('Page précédente',()=>{offset=Math.max(0,offset-50);load();},'outline more'));
+  if(data.next!==null && data.next!==undefined)panel.append(button('Page suivante',()=>{offset=data.next;load();},'outline more'));
+  root.replaceChildren(panel);
+}
+function disputeDecision(d) {
+  pendingAction=null;
+  $('#action-title').textContent='Décision · '+d.title;
+  $('#action-description').textContent=d.reason+' · Paiement '+money(d.amount);
+  const form=$('#action-form'), existing=$('#dispute-fields');if(existing)existing.remove();
+  const fields=el('div');fields.id='dispute-fields';
+  const label=el('label','Décision'),select=el('select');
+  const choices=d.status==='open'?[['reject','Refuser le remboursement'],['refund','Rembourser via Stripe']]:[['refresh','Actualiser auprès de Stripe']];
+  for(const [v,t] of choices){const o=el('option',t);o.value=v;select.append(o);}label.append(select);
+  const amountLabel=el('label','Montant à rembourser (€)'),amount=el('input');amount.type='number';amount.min='0.01';amount.max=(d.amount/100).toFixed(2);
+  amount.step='0.01';amount.value=(d.amount/100).toFixed(2);amountLabel.append(amount);
+  const confirmLabel=el('label','Je confirme cette décision et ses conséquences.'),check=el('input');check.type='checkbox';check.required=true;
+  confirmLabel.prepend(check);fields.append(label,amountLabel,confirmLabel);
+  const update=()=>{amountLabel.hidden=select.value!=='refund';amount.required=select.value==='refund';};
+  select.addEventListener('change',update);update();form.prepend(fields);
+  $('#reason').value='';$('#action-error').textContent='';
+  pendingAction={disputeId:d.id,select,amount,fields};$('#action-dialog').showModal();
+}
 function renderPricing(data) {
   const root=$('#page-content'), intro=el('section','','panel');
   intro.append(el('h2','Prix observés · 90 jours'),el('p','Les catégories apparaissent à partir de cinq prestataires distincts. Les montants sont des totaux en euros.'));
@@ -299,6 +367,7 @@ function showDetails(item) {
 }
 $('#details-close').addEventListener('click',() => $('#details-dialog').close());
 function confirmAction(action,item) {
+  const fields=$('#dispute-fields');if(fields)fields.remove();
   pendingAction={ action,targetId:item.id };
   $('#action-title').textContent=descriptions[action];
   $('#action-description').textContent='Cette décision sera enregistrée dans le journal d’activité.';
@@ -310,7 +379,12 @@ $('#action-form').addEventListener('submit',async e => {
   e.preventDefault(); if (!pendingAction) return;
   const submit=e.submitter; if (submit) submit.disabled=true;
   try {
-    await api('actions','POST',{ ...pendingAction, reason:$('#reason').value });
+    if(pendingAction.disputeId) {
+      const {disputeId,select,amount}=pendingAction;
+      await api('disputes/'+disputeId+'/decision','POST',{decision:select.value,amount:Math.round(Number(amount.value)*100),reason:$('#reason').value});
+    } else if(pendingAction.action==='retry-notification') {
+      await api('notifications/'+pendingAction.targetId+'/retry','POST',{reason:$('#reason').value});
+    } else await api('actions','POST',{ ...pendingAction, reason:$('#reason').value });
     $('#action-dialog').close(); pendingAction=null; toast(demo ? 'Action simulée.' : 'Décision enregistrée.'); await load();
   } catch (e) { $('#action-error').textContent=e.message; }
   finally { if (submit) submit.disabled=false; }
@@ -339,9 +413,11 @@ async function load() {
   const token=++request; $('#page-content').replaceChildren(el('p','Chargement…','empty'));
   try {
     const data=await api(section === 'overview' ? 'overview' : section === 'pricing' ? 'pricing' : section === 'performance' ? 'performance?minutes=' + performanceMinutes :
+      section === 'market' ? 'market?days='+marketDays : section === 'disputes' ? 'disputes?offset='+offset :
       'list?' + new URLSearchParams({ section,q:search,status:filter,offset:String(offset) }));
     if (token !== request) return;
     if (section === 'overview') renderOverview(data); else if (section === 'performance') renderPerformance(data);
+    else if(section==='market')renderMarket(data); else if(section==='disputes')renderDisputes(data);
     else if (section === 'pricing') renderPricing(data); else renderList(data);
   } catch (e) {
     if (token !== request) return;

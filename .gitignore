@@ -10,3 +10,5 @@ config/business.json
 !.env.example
 
 dist/
+
+config/platform-billing.json

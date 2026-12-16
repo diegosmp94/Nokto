@@ -25,3 +25,12 @@ Identifier le responsable de traitement, les finalités et bases légales, les d
 - https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006069565/LEGISCTA000032220899/
 - https://www.cnil.fr/fr/les-droits-pour-maitriser-vos-donnees-personnelles
 - https://docs.stripe.com/connect/destination-charges
+
+## Facturation et litiges
+
+- Valider les mentions des factures de prestation, de commission et des avoirs, ainsi que la numérotation dédiée.
+- Formaliser le mandat de facturation avant de laisser un professionnel l’activer.
+- Confirmer le traitement fiscal de la commission de 10 % et renseigner le fichier de configuration privé de NOKTO.
+- Vérifier les obligations de facturation électronique et le recours éventuel à une plateforme agréée.
+- Définir les règles de remboursement, les délais de contestation et la procédure de rapprochement Stripe.
+- Valider les durées de conservation des pièces, des litiges et des coordonnées de facturation.

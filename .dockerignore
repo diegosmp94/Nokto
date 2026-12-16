@@ -5,3 +5,6 @@ node_modules
 config/business.json
 *.sqlite*
 *.log
+config/platform-billing.json
+.env.*
+!.env.example

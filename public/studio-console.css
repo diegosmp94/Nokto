@@ -229,3 +229,7 @@ td,th { padding:11px 10px; }
 .primary,.outline,.icon-button { border-radius:999px; }
 .pill { border-radius:999px; }
 .chart .bar,.chart .bar:last-of-type { fill:#39845e; }
+
+#dispute-fields { display:grid; gap:12px; margin:12px 0; }
+#dispute-fields label { display:grid; gap:6px; }
+#dispute-fields input[type="checkbox"] { width:20px; height:20px; }
