@@ -2,6 +2,8 @@ import { calculateQuote, normalizeQuote, parseDecimal } from './quote-core.js';
 
 export const euro = n => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100);
 const el=(tag,text='',cls='')=>{ const n=document.createElement(tag); if (text!=='') n.textContent=String(text); if(cls)n.className=cls; return n; };
+const unitLabel=unit=>unit==='heure'?'heure':'prestation';
+const lineText=line=>line.label+' · '+(line.quantityMilli/1000).toLocaleString('fr-FR')+' '+unitLabel(line.billingUnit)+(line.quantityMilli>1000?'s':'')+' × '+euro(line.unitCents);
 const btn=(text,fn,cls='button secondary small')=>{const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
 function field(label,value='',placeholder='',kind='decimal') {
   const wrap=el('label','','field'), input=el('input'); input.type='text'; input.value=value;
@@ -35,12 +37,18 @@ export function createQuoteBuilder() {
   let serial=0;
   function addLine(formula,initial={}) {
     const row=el('div','','quote-line'), desc=field('Désignation',initial.label || '','Ex. Main-d’œuvre','text'),
-      qty=field('Quantité','1'), unit=field('Prix unitaire avant taxe','','Ex. 80,00');
+      qty=field('Quantité (heures ou prestations)','1'), unit=field('Prix par unité avant taxe','','Ex. 80,00');
+    const billing=el('select'), billingWrap=el('label','','field');
+    for (const [value,label] of [['prestation','À la prestation'],['heure','À l’heure']]) {
+      const o=el('option',label); o.value=value; billing.append(o);
+    }
+    billing.value=initial.billingUnit || 'prestation';
+    billingWrap.append(el('span','Mode de tarification'),billing);
     const optional=el('input'); optional.type='checkbox';
     const check=el('label','','quote-check'); check.append(optional,document.createTextNode('Option facultative'));
-    const line={row,desc,qty,unit,optional}; formula.lines.push(line);
+    const line={row,desc,qty,unit,billing,optional}; formula.lines.push(line);
     const remove=btn('Retirer',()=>{ if(formula.lines.length===1)return; formula.lines.splice(formula.lines.indexOf(line),1);row.remove();update(); });
-    row.append(desc.wrap,qty.wrap,unit.wrap,check,remove); formula.lineList.append(row);
+    row.append(desc.wrap,billingWrap,qty.wrap,unit.wrap,check,remove); formula.lineList.append(row);
   }
   function addFormula() {
     if(formulas.length>=5)return;
@@ -60,15 +68,15 @@ export function createQuoteBuilder() {
     return {label:f.name.input.value,note:f.note.input.value,days:number(f.days.input,0),
       discountBps:number(f.discount.input),taxBps:number(f.tax.input),
       lines:f.lines.map(l=>({label:l.desc.input.value,quantityMilli:number(l.qty.input,3),
-        unitCents:number(l.unit.input),optional:l.optional.checked}))};
+        unitCents:number(l.unit.input),billingUnit:l.billing.value,optional:l.optional.checked}))};
   }
   function read() { return formulas.map(readFormula); }
   function applyEstimate({sale,discount,tax}) {
     const f=formulas[0], line=f.lines[0];
     line.desc.input.value ||= 'Intervention'; line.qty.input.value='1'; line.unit.input.value=(sale/100).toFixed(2);
-    line.optional.checked=false; f.discount.input.value=String(discount/100); f.tax.input.value=String(tax/100); update();
+    line.billing.value='prestation'; line.optional.checked=false; f.discount.input.value=String(discount/100); f.tax.input.value=String(tax/100); update();
   }
-  root.append(el('p','Indiquez les prix de vente. Les options restent facultatives pour le client.','fine'),list,
+  root.append(el('p','Choisissez un tarif à la prestation ou à l’heure. Pour un tarif horaire, indiquez le nombre d’heures prévu. Les options restent facultatives.','fine'),list,
     btn('Ajouter une formule',()=>{addFormula();update();}),output,error);
   root.addEventListener('input',update); root.addEventListener('change',update);
   addFormula();
@@ -110,7 +118,7 @@ export function renderComparison(data,onChoose) {
       detail.replaceChildren(el('p',s.option.note || 'Périmètre à confirmer','fine'),
         el('p',s.option.days===null?'Délai à confirmer':'Délai annoncé · '+s.option.days+' jour(s)','fine'));
       const lines=el('ul','','quote-breakdown');
-      for(const l of result.lines) lines.append(el('li',l.label+' · '+(l.quantityMilli/1000).toLocaleString('fr-FR')+' × '+euro(l.unitCents)+' = '+euro(l.total)));
+      for(const l of result.lines) lines.append(el('li',lineText(l)+' = '+euro(l.total)));
       detail.append(lines,el('p','Sous-total '+euro(result.subtotal)+' · Remise '+euro(result.discount)+' · TVA '+euro(result.tax),'fine'),
         el('p','Commission NOKTO incluse · '+euro(result.fee),'fine'));
       const cap=limit();
@@ -149,7 +157,7 @@ export function renderQuoteDetail(data) {
     const option=data.formulas.find(f=>f.id===select.value), chosen=data.selected?.optionId===option.id;
     const result=calculateQuote(option,chosen?data.selected.extras:[]);
     const lines=el('ul','','quote-breakdown');
-    for (const line of result.lines) lines.append(el('li',line.label+' · '+(line.quantityMilli/1000).toLocaleString('fr-FR')+' × '+euro(line.unitCents)+' = '+euro(line.total)));
+    for (const line of result.lines) lines.append(el('li',lineText(line)+' = '+euro(line.total)));
     body.replaceChildren(el('p',chosen?'Formule retenue':'Aperçu de la formule','fine'),
       el('p',option.note || 'Périmètre à confirmer','fine'),
       el('p',option.days===null?'Délai à confirmer':option.days+' jour(s)','fine'),lines,

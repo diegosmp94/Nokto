@@ -6,10 +6,13 @@ import { selectQuote } from '../server/quote-service.mjs';
 test('calcul des formules, options, remise et taxe en centimes',()=>{
   let id=0;
   const [option]=normalizeQuote([{label:'Standard',days:2,discountBps:1000,taxBps:2000,lines:[
-    {label:'Intervention',quantityMilli:1000,unitCents:10000},
+    {label:'Main-d’œuvre',billingUnit:'heure',quantityMilli:2000,unitCents:5000},
     {label:'Fournitures',quantityMilli:1000,unitCents:2000,optional:true}
   ]}],()=>String(++id));
+  assert.equal(option.lines[0].billingUnit,'heure');
+  assert.equal(option.lines[1].billingUnit,'prestation');
   assert.equal(calculateQuote(option).total,10800);
+  assert.throws(()=>normalizeQuote([{label:'Standard',days:1,lines:[{label:'Travail',billingUnit:'jour',quantityMilli:1000,unitCents:1000}]}],()=>String(++id)));
   const selected=selectQuote({quote_data:JSON.stringify([option])},option.id,[option.lines[1].id]);
   assert.equal(selected.total,12960);assert.equal(selected.fee,1296);
   assert.throws(()=>calculateQuote(option,['unknown']));

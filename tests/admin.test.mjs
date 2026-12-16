@@ -78,7 +78,9 @@ test('console administrateur, contrôle des droits et journal', async () => {
     assert.equal((await action('restore-member',client.id)).status,200);
     const restored=await post('/login',{email:'Client@example.org',password});
     assert.equal(restored.status,200);
-    const job=await post('/jobs',{category:'Plomberie',city:'Paris',title:'Changer un robinet',description:'Remplacer un robinet de cuisine.'},restored.cookie);
+    assert.equal((await post('/jobs',{category:'Plomberie',city:'Paris',title:'Changer un robinet',description:'Remplacer un robinet de cuisine.'},restored.cookie)).status,403);
+    const requester=await register('Demandeur',{kind:'professionnel',businessName:'Société Test',businessAddress:'Paris',siret:'12345678901235'});
+    const job=await post('/jobs',{category:'Plomberie',city:'Paris',title:'Changer un robinet',description:'Remplacer un robinet de cuisine.'},requester.cookie);
     assert.equal(job.status,201);
     const workspace=await call('/workspace',{cookie:provider.cookie});
     assert.equal(workspace.status,200);

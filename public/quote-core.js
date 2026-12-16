@@ -28,7 +28,9 @@ export function normalizeQuote(input,makeId) {
       if (!l || typeof l !== 'object') fail('Ligne invalide.');
       const description=label(l.label,100);
       if (description.length<2) fail('Nommez chaque ligne.');
-      return {id:makeId(),label:description,quantityMilli:integer(l.quantityMilli,1,1000000,'quantité'),
+      const billingUnit=l.billingUnit ?? 'prestation';
+      if (!['prestation','heure'].includes(billingUnit)) fail('Unité de facturation invalide.');
+      return {id:makeId(),label:description,billingUnit,quantityMilli:integer(l.quantityMilli,1,1000000,'quantité'),
         unitCents:integer(l.unitCents,0,MAX_CENTS,'prix unitaire'),optional:l.optional===true};
     });
     if (lines.filter(l=>l.optional).length>8 || !lines.some(l=>!l.optional)) fail('Prévoyez une ligne incluse et au plus 8 options.');

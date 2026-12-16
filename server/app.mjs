@@ -442,7 +442,11 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           return send(200, filtered.slice(0, 50));
         }
         if (req.method === 'POST' && path === '/api/jobs') {
-          const m = requireMember(req), input = await readJson(req);
+          const m = requireMember(req);
+          if (m.kind !== 'professionnel' || (requireApproval && m.professional_status !== 'approved')) {
+            throw fail(403, 'La publication des demandes est réservée aux professionnels autorisés.');
+          }
+          const input = await readJson(req);
           const category = text(input.category, 80), city = text(input.city, 80), title = text(input.title, 100), description = text(input.description, 2000);
           if (!categorySet.has(category) || city.length < 2 || title.length < 5 || description.length < 20) throw fail(400, 'Complétez la catégorie, la ville, le titre et la description.');
           const prefs=jobPreferences(input);
@@ -517,7 +521,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
             coalesce(sum(CASE WHEN j.selected_offer=o.id AND j.status='completed' THEN 1 ELSE 0 END),0) AS completed
             FROM offers o JOIN jobs j ON j.id=o.job_id WHERE o.member_id=?`,m.id);
           const rating = one('SELECT count(*) AS count,avg(rating) AS average FROM reviews WHERE provider_id=? AND hidden=0',m.id);
-          return send(200,{canOffer,opportunities,providerStats:{...offers,reviewCount:rating.count,rating:rating.average}});
+          return send(200,{canOffer,canPublish:m.kind === 'professionnel' && (!requireApproval || m.professional_status === 'approved'),opportunities,providerStats:{...offers,reviewCount:rating.count,rating:rating.average}});
         }
         if (req.method === 'GET' && path === '/api/dashboard') {
           const m = requireMember(req);

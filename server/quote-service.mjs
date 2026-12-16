@@ -3,7 +3,7 @@ import { calculateQuote } from '../public/quote-core.js';
 export function offerFormulas(offer) {
   if (offer.quote_data) return JSON.parse(offer.quote_data);
   return [{id:'legacy',label:'Devis forfaitaire',note:'',days:null,discountBps:0,taxBps:0,
-    lines:[{id:'base',label:'Prestation',quantityMilli:1000,unitCents:offer.price_cents,optional:false}]}];
+    lines:[{id:'base',label:'Prestation',billingUnit:'prestation',quantityMilli:1000,unitCents:offer.price_cents,optional:false}]}];
 }
 export function selectQuote(offer,optionId,extras=[]) {
   const formulas=offerFormulas(offer);

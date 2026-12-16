@@ -7,7 +7,7 @@
     professionalStatus:'approved',trades:['Plomberie','Montage de meubles']};
   const jobs=[
     {id:id(10),title:'Installer une cuisine',category:'Installation de cuisine',city:'Créteil',status:'open',created_at:ago(0)},
-    {id:id(11),title:'Monter une bibliothèque',category:'Montage de meubles',city:'Paris',status:'assigned',created_at:ago(3)}
+    {id:id(11),title:'Monter une bibliothèque',category:'Montage de meubles',city:'Paris',status:'completed',created_at:ago(3)}
   ];
   const incoming=[{id:id(12),title:'Changer un robinet',category:'Plomberie',city:'Créteil',status:'open',created_at:ago(1)}];
   const opportunities=[
@@ -23,7 +23,7 @@
   window.NOKTO_WORKSPACE_DEMO=async (path,method,body) => {
     if (path==='/me') return {member};
     if (path==='/dashboard') return {jobs,incoming,offers};
-    if (path==='/workspace') return {canOffer:true,opportunities,providerStats:{sent:offers.filter(o=>!o.mine).length,
+    if (path==='/workspace') return {canOffer:true,canPublish:true,opportunities,providerStats:{sent:offers.filter(o=>!o.mine).length,
       accepted:offers.filter(o=>!o.mine && o.status==='assigned').length,completed:0,reviewCount:8,rating:4.8}};
     if (path==='/notifications') return {unread,items:[{body:'Une proposition a été reçue pour installer une cuisine.'},{body:'Votre profil a été validé.'}]};
     if (path==='/action') return {categories};
@@ -36,6 +36,11 @@
       offers.unshift({id:id(serial++),job_id:job.id,title:job.title,author_name:'Client Démo',mine:false,status:'open',price_cents:body.price});
       const index=opportunities.indexOf(job); if (index>=0) opportunities.splice(index,1);
       return {ok:true};
+    }
+    if (/^\/jobs\/[^/]+\/review$/.test(path) && method==='POST') {
+      const job=jobs.find(j=>j.id===path.split('/')[2]);
+      if (!job || job.status!=='completed' || job.reviewed) throw new Error('Évaluation indisponible.');
+      job.reviewed=true; return {ok:true};
     }
     if (path==='/profile' && method==='POST') { member.name=body.name; member.city=body.city; return {ok:true}; }
     if (path.startsWith('/messages/')) {

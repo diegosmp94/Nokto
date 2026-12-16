@@ -45,7 +45,7 @@ function go(nextRole,nextPage) { location.hash=nextRole + '/' + nextPage; closeM
 function readHash() {
   const [r,p]=location.hash.slice(1).split('/');
   if (Object.hasOwn(titles,r)) { role=r; page=Object.hasOwn(titles[r],p)?p:'home'; }
-  else { role=member?.kind === 'professionnel' ? 'provider' : 'client'; page='home'; }
+  else { role=member?.trades?.length ? 'provider' : 'client'; page='home'; }
 }
 function closeMenu() { $('#ws-sidebar').classList.remove('open'); $('#ws-menu').setAttribute('aria-expanded','false'); }
 $('#ws-menu').addEventListener('click',() => {
@@ -70,7 +70,26 @@ function card(title,tag,detail,buttons=[]) {
 }
 function jobCard(j) {
   return card(j.title,statuses[j.status] || j.category,j.category + ' · ' + j.city + ' · ' + date(j.created_at),
-    [link('Suivre la demande','activity',{tab:'jobs'}),...(j.status==='open'?[link('Comparer les devis','compare',{id:j.id})]:[])]);
+    [link('Suivre la demande','activity',{tab:'jobs'}),...(j.status==='open'?[link('Comparer les devis','compare',{id:j.id})]:[]),
+      ...(j.status==='completed' && !j.reviewed ? [action('Évaluer la prestation',()=>reviewJob(j),true)] : [])]);
+}
+function reviewJob(job) {
+  const form=el('form'), rating=el('select'), comment=el('textarea'), error=el('p','','ws-muted');
+  for (let n=5;n>=1;n--) { const o=el('option',n+' / 5'); o.value=String(n); rating.append(o); }
+  comment.maxLength=500; comment.rows=4;
+  for (const [label,control] of [['Note',rating],['Commentaire facultatif',comment]]) {
+    const l=el('label',label); l.append(control); form.append(l);
+  }
+  const submit=el('button','Enregistrer mon avis','ws-primary'); submit.type='submit'; form.append(submit,error);
+  form.addEventListener('submit',async e=>{
+    e.preventDefault(); submit.disabled=true;
+    try {
+      await api('/jobs/'+job.id+'/review','POST',{rating:Number(rating.value),comment:comment.value});
+      $('#ws-dialog').close(); await refresh(); render();
+    } catch (e) { error.textContent=e.message; }
+    finally { submit.disabled=false; }
+  });
+  dialog('Évaluer la prestation',el('p',job.title,'ws-muted'),form);
 }
 function incomingCard(j) {
   return card(j.title,'Demande privée',j.category + ' · ' + j.city,[link('Consulter','job',{id:j.id},true)]);
@@ -123,10 +142,10 @@ function render() {
   }
   $('#ws-name').textContent=member.name; $('#ws-city').textContent=member.city;
   $('#ws-avatar').textContent=member.name.slice(0,1).toUpperCase();
-  $('#ws-crumb').textContent=(role==='client'?'Particulier':'Prestataire') + ' / ' + titles[role][page];
+  $('#ws-crumb').textContent=(role==='client'?'Demandes':'Prestataire') + ' / ' + titles[role][page];
   const root=$('#ws-page'); root.replaceChildren();
   const heading=el('div','','ws-heading'), text=el('div');
-  text.append(el('p',role==='client'?'Espace particulier':'Espace prestataire','ws-kicker'),
+  text.append(el('p',role==='client'?'Espace demandes':'Espace prestataire','ws-kicker'),
     el('h1',page==='home' ? 'Bonjour ' + member.name : titles[role][page]));
   heading.append(text); root.append(heading);
   const offers=dashboard.offers.filter(o => role==='client' ? o.mine : !o.mine);
@@ -134,7 +153,8 @@ function render() {
     const hero=el('section','','ws-hero'), intro=el('div');
     intro.append(el('h2',role==='client'?'Vos projets en un regard':'Votre activité de prestataire'),
       el('p',role==='client'?'Suivez vos demandes et comparez les propositions.':'Retrouvez les demandes adaptées à vos métiers et vos devis.'));
-    hero.append(intro,role==='client'?link('Publier une demande','publish',{},true):action('Voir les opportunités',() => go(role,'opportunities'),true));
+    hero.append(intro,role==='client'?(workspace.canPublish ? link('Publier une demande','publish',{},true) :
+      action('Voir mon historique',() => go(role,'requests'),true)):action('Voir les opportunités',() => go(role,'opportunities'),true));
     root.append(hero);
     if(role==='provider') { const tools=el('div','','ws-actions'); tools.append(link('Simulateur de prix','pricing')); root.append(tools); }
     const stats=el('div','','ws-stats');
@@ -153,7 +173,7 @@ function render() {
     root.append(sectionHead('Derniers devis',action('Tout voir',() => go(role,'offers'))),
       grid(offers.slice(0,4),offerCard,'Aucun devis pour le moment.'));
   } else if (page==='requests') {
-    root.append(sectionHead('Historique des demandes',link('Publier une demande','publish',{},true)),
+    root.append(sectionHead('Historique des demandes',workspace.canPublish ? link('Publier une demande','publish',{},true) : null),
       grid(dashboard.jobs,jobCard,'Vous n’avez pas encore publié de demande.'));
   } else if (page==='opportunities') {
     providerNotice(root);
@@ -206,6 +226,7 @@ async function demoAction(name,params={}) {
     dialog('Détail du devis · exemple fictif',renderQuoteDetail({...offer,selected:null})); return;
   }
   if (name==='publish') {
+    if (!workspace.canPublish) { dialog('Publication réservée',el('p','Seuls les professionnels autorisés peuvent publier.')); return; }
     const form=el('form'), title=el('input'), city=el('input'), description=el('textarea');
     title.required=true; title.placeholder='Titre'; city.required=true; city.placeholder='Ville'; description.required=true; description.placeholder='Description';
     const category=el('select'); for (const trade of data.categories) { const o=el('option',trade); o.value=trade; category.append(o); }

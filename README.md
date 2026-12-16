@@ -1,20 +1,20 @@
 # NOKTO
 
-Plateforme de mise en relation de particuliers et de prestataires pour des interventions locales en France métropolitaine.
+Plateforme de mise en relation de professionnels demandeurs et de prestataires autorisés pour des interventions locales en France métropolitaine. Les particuliers peuvent consulter les profils et exercer le rôle de prestataire si leur compte y est autorisé. La publication des demandes leur est interdite.
 
 ## Fonctionnalités
 
 ### Prix, budgets et devis
 
-Le particulier peut renseigner une fourchette de budget, un délai et la personne chargée des fournitures. Le budget reste privé sauf si le particulier choisit explicitement de le partager. Il peut comparer les formules par prix total, délai ou note, filtrer selon son budget et sélectionner des options.
+Le professionnel demandeur peut renseigner une fourchette de budget, un délai et la personne chargée des fournitures. Le budget reste privé sauf si le demandeur choisit explicitement de le partager. Il peut comparer les formules par prix total, délai ou note, filtrer selon son budget et sélectionner des options.
 
-Le prestataire peut préparer jusqu’à cinq formules, avec des lignes chiffrées, des options facultatives, un délai, une remise et un taux de TVA applicable à la formule. Le simulateur local aide à calculer un prix de vente à partir des coûts, de la majoration, de la remise et de la TVA renseignés. Les coûts internes restent dans le navigateur. Les formules envoyées sont figées. Le serveur recalcule le prix retenu en centimes et le paiement utilise ce montant. La commission NOKTO de 10 % est incluse dans le total payé. Les devis forfaitaires antérieurs restent utilisables.
+Le prestataire peut préparer jusqu’à cinq formules, avec des lignes à la prestation ou à l’heure, des options facultatives, un délai, une remise et un taux de TVA applicable à la formule. Le simulateur local aide à calculer un prix de vente à partir des coûts, de la majoration, de la remise et de la TVA renseignés. Les coûts internes restent dans le navigateur. Les heures prévues sont renseignées dans le devis. Le total retenu est fixe et aucun décompte automatique du temps réel n’est effectué. Les formules envoyées sont figées. Le serveur recalcule le prix retenu en centimes et le paiement utilise ce montant. La commission NOKTO de 10 % est incluse dans le total payé. Les devis forfaitaires antérieurs restent utilisables.
 
 La rubrique Analyse des prix de l’administration affiche les répartitions des premières formules proposées et des prestations payées sur 90 jours, pour les demandes publiques. Une catégorie apparaît à partir de cinq prestataires distincts. Les percentiles sont calculés sur les observations, sans ajustement automatique des prix. Les périmètres des prestations peuvent différer. Le taux de TVA doit être renseigné selon la situation du prestataire. Le calcul actuel applique un taux unique par formule.
 
 - Annuaire public, recherche par métier et ville, pagination et profils partageables.
 - Comptes particuliers et professionnels, confirmation de l’adresse e-mail, récupération du mot de passe et gestion du profil.
-- Demandes publiques ou privées, devis, messagerie et suivi dans un tableau de bord.
+- Demandes publiques ou privées réservées aux professionnels autorisés, devis, messagerie et suivi dans un tableau de bord. Les avis sont réservés au demandeur connecté après la fin de la prestation.
 - Sélection d’un devis, paiement par carte via Stripe Connect et commission NOKTO de 10 % du prix payé.
 - Les frais Stripe sont supportés par NOKTO sur sa commission. Les fonds destinés au prestataire sont transférés sur son compte connecté selon les règles de Stripe.
 - Avis et notes après une prestation payée puis terminée. Les prestataires peuvent signaler un doute sur un avis.
@@ -76,7 +76,7 @@ Les mesures techniques sont agrégées en mémoire par minute et par catégorie 
 
 ### Espaces membres
 
-`/espace.html` propose une vue particulier et une vue prestataire. La première regroupe les demandes et devis reçus. La seconde présente les opportunités publiques correspondant aux métiers du compte, les demandes privées reçues, les propositions envoyées et les évaluations. Les actions passent par les parcours existants de publication, messagerie et paiement.
+`/espace.html` propose une vue demandes et une vue prestataire. La première regroupe les demandes et devis reçus. La seconde présente les opportunités publiques correspondant aux métiers du compte, les demandes privées reçues, les propositions envoyées et les évaluations. Les actions passent par les parcours existants de publication, messagerie et paiement.
 
 Créer et vérifier d’abord le compte du responsable sur le site. Sur le serveur autorisé, avec accès à la base privée, attribuer ou retirer le droit administrateur.
 

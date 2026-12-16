@@ -106,7 +106,7 @@ function publish() {
   form.addEventListener('submit',e => {
     e.preventDefault(); demoJobs.unshift({title:title.value.trim(),category:trade.value,city:city.value.trim()}); memberDemo();
   });
-  dialog('Publier une demande · démo',node('p','Cette demande reste dans la démonstration.','demo-note'),form);
+  dialog('Publier une demande · démo professionnelle',node('p','Simulation avec un compte professionnel autorisé. Cette demande reste dans la démonstration.','demo-note'),form);
 }
 $('#publish').addEventListener('click',publish); $('#hero-publish').addEventListener('click',publish);
 $('#sample-job').addEventListener('click',() => dialog('Installer une cuisine à Créteil',node('p','Projet fictif · Installation de cuisine'),node('p','Le client souhaite remplacer les meubles et installer un nouveau plan de travail.'),button('Voir les prestataires',() => { $('#dialog').close(); search('Installation de cuisine','Créteil'); })));

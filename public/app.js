@@ -112,7 +112,13 @@ function identityFields(member = {}) {
   kind.addEventListener('change', update); update();
   return [el('label', { class:'field' }, el('span', {}, 'Statut'), kind), company];
 }
+function canPublish() {
+  return Boolean(me?.verified && me.kind === 'professionnel' && (!settings.requireApproval || me.professionalStatus === 'approved'));
+}
 function updateAccount() {
+  for (const id of ['#post-button','#hero-post']) $(id).hidden = Boolean(me && !canPublish());
+  const note=$('#publishing-note');
+  if (note) note.hidden = !me || canPublish();
   $('#account-button').textContent = me ? 'Mon espace' : 'Se connecter';
   $('#admin-link').hidden = !me?.isAdmin || !me?.verified;
   $('#dashboard').hidden = !me?.verified || me.termsAccepted === false;
@@ -182,6 +188,12 @@ function auth(register) {
     el('p', { class:'fine' }, 'Votre adresse e-mail reste privée. Consultez la ', el('a', { href:'/confidentialite.html' }, 'politique de confidentialité'), '.'));
 }
 function postJob(category = '', provider = null) {
+  if (!canPublish()) {
+    openModal('Publication réservée aux professionnels',
+      el('p', {}, 'Seuls les comptes professionnels autorisés peuvent publier une demande.'),
+      btn('Consulter mon espace', () => location.assign('/espace.html'), true));
+    return;
+  }
   const select = selectField('Métier', 'category', categories, 'Choisissez un métier');
   if (category) select.querySelector('select').value = category;
   const form = formWith([
@@ -245,8 +257,8 @@ async function showProvider(providerId) {
         ...(review.comment ? [el('p', { class:'preserve' }, review.comment)] : []),
         ...(me?.id === p.id ? [btn('Signaler un doute sur cet avis', () => reportReview(review.public_id), true)] : [])));
     }
-    if (me?.id !== p.id) nodes.push(btn('Envoyer une demande privée', () => needLogin(() => postJob(p.trades[0], p))));
-    else nodes.push(btn('Modifier mon profil', editProfile, true));
+    if (me?.id === p.id) nodes.push(btn('Modifier mon profil', editProfile, true));
+    else if (!me || canPublish()) nodes.push(btn('Envoyer une demande professionnelle', () => needLogin(() => postJob(p.trades[0], p))));
     nodes.push(el('p', { class:'fine' }, el('a', { href:'/?prestataire=' + encodeURIComponent(p.id) + '#prestataires' }, 'Lien du profil')));
     openModal(p.name, ...nodes);
   } catch (error) { message(error); }

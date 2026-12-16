@@ -54,11 +54,13 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     const unverified = await post('/register', { name:'Attente', city:'Paris', email:'attente@example.org', password, trades:['Ménage'] });
     assert.equal((await call('/dashboard', { cookie:unverified.cookie })).status, 403);
     assert.equal((await call('/providers')).data.total, 0);
-    const owner = await register('Client');
+    const owner = await register('Client', [], 'Paris', {
+      kind:'professionnel', businessName:'Société cliente', businessAddress:'Paris', siret:'12345678901235'
+    });
     const provider = await register('Artisan', ['Plomberie'], 'Créteil', {
       kind:'professionnel', businessName:'Atelier Test', businessAddress:'Adresse professionnelle test', siret:'12345678901234'
     });
-    const outsider = await register('Autre', ['Peinture']);
+    const outsider = await register('Autre', ['Peinture','Plomberie']);
     const search = await call('/providers?category=Plomberie&city=creteil');
     assert.equal(search.data.total, 1);
     assert.equal(search.data.items[0].id, provider.id);
@@ -66,6 +68,9 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     assert.equal(search.data.items[0].email, undefined);
     assert.equal((await call('/providers/' + provider.id)).status, 200);
     const job = { category:'Plomberie', city:'Créteil', title:'Changer un robinet', description:'Remplacer un robinet de cuisine cette semaine.' };
+    assert.equal((await post('/jobs',job,outsider)).status,403);
+    assert.equal((await call('/workspace',{cookie:outsider.cookie})).data.canPublish,false);
+    assert.equal((await call('/workspace',{cookie:owner.cookie})).data.canPublish,true);
     const published = await post('/jobs', job, owner);
     assert.equal(published.status, 201);
     const jobId = published.data.id;
@@ -80,6 +85,7 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     assert.equal((await post('/payment-account', {}, provider)).status, 200);
     assert.equal((await post('/jobs/' + jobId + '/select', { offerId }, owner)).status, 200);
     assert.equal((await post('/jobs/' + jobId + '/complete', {}, owner)).status, 409);
+    assert.equal((await post('/jobs/' + jobId + '/review', {rating:5,comment:'Trop tôt'}, owner)).status, 400);
     assert.equal((await post('/jobs/' + jobId + '/checkout', {}, outsider)).status, 404);
     assert.equal((await post('/jobs/' + jobId + '/checkout', {}, owner)).status, 200);
     assert.equal(checkoutFields.get('payment_intent_data[application_fee_amount]'), '1000');
@@ -95,7 +101,9 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     assert.equal((await webhook('t=' + timestamp + ',v1=' + signature)).status, 200);
     assert.equal((await webhook('t=' + timestamp + ',v1=' + signature)).status, 200);
     assert.equal((await post('/jobs/' + jobId + '/complete', {}, owner)).status, 200);
+    assert.equal((await post('/jobs/' + jobId + '/review', { rating:5 }, outsider)).status, 403);
     assert.equal((await post('/jobs/' + jobId + '/review', { rating:5 }, owner)).status, 200);
+    assert.equal((await post('/jobs/' + jobId + '/review', { rating:4 }, owner)).status, 409);
     const profile = (await call('/providers/' + provider.id)).data;
     assert.equal(profile.rating, 5);
     assert.equal(profile.reviewItems.length, 1);
@@ -110,19 +118,27 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     const budgeted=await post('/jobs',{...job,title:'Réparer une canalisation',budgetMinCents:10000,budgetMaxCents:20000,
       shareBudget:false,urgency:'semaine',materials:'prestataire'},owner);
     assert.equal(budgeted.status,201);
+    const occasional=outsider;
+    assert.equal((await post('/jobs',job,occasional)).status,403);
+    assert.equal((await post('/jobs/'+budgeted.data.id+'/offers',{message:'Disponible pour deux heures.',
+      formulas:[{label:'Horaire',days:1,lines:[{label:'Main-d’œuvre',billingUnit:'heure',quantityMilli:2000,unitCents:5000}]}]},occasional)).status,201);
     const publicJob=await call('/jobs/'+budgeted.data.id);
     assert.equal(publicJob.data.budget_max_cents,null);
     assert.equal((await call('/jobs/'+budgeted.data.id,{cookie:owner.cookie})).data.budget_max_cents,20000);
     assert.equal((await post('/jobs',{...job,budgetMinCents:30000,budgetMaxCents:10000},owner)).status,400);
     const structured=await post('/jobs/'+budgeted.data.id+'/offers',{message:'Intervention et fournitures détaillées.',
       formulas:[{label:'Standard',days:2,discountBps:1000,taxBps:2000,lines:[
-        {label:'Main-d’œuvre',quantityMilli:1000,unitCents:10000,optional:false},
+        {label:'Main-d’œuvre',billingUnit:'heure',quantityMilli:2000,unitCents:5000,optional:false},
         {label:'Fournitures',quantityMilli:1000,unitCents:2000,optional:true}]}]},provider);
     assert.equal(structured.status,201);
     assert.equal((await call('/jobs/'+budgeted.data.id+'/quotes',{cookie:outsider.cookie})).status,404);
     const comparison=await call('/jobs/'+budgeted.data.id+'/quotes',{cookie:owner.cookie});
-    const option=comparison.data.offers[0].formulas[0];
+    const option=comparison.data.offers.find(o=>o.id===structured.data.id).formulas[0];
     assert.equal(option.lines.length,2);
+    assert.equal(option.lines[0].billingUnit,'heure');
+    assert.equal(option.lines[1].billingUnit,'prestation');
+    assert.equal((await post('/jobs/'+budgeted.data.id+'/offers',{message:'Tarif invalide pour test.',
+      formulas:[{label:'Standard',days:1,lines:[{label:'Travail',billingUnit:'jour',quantityMilli:1000,unitCents:1000}]}]},provider)).status,400);
     assert.equal((await post('/jobs/'+budgeted.data.id+'/select',{offerId:structured.data.id,optionId:option.id,extras:['forged']},owner)).status,400);
     assert.equal((await post('/jobs/'+budgeted.data.id+'/select',{offerId:structured.data.id,optionId:option.id,extras:[option.lines[1].id],total:1},owner)).status,200);
     const detail=await call('/offers/'+structured.data.id+'/quote',{cookie:provider.cookie});
