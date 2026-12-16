@@ -27,5 +27,5 @@
 #ws-dialog .quote-check { display:flex; align-items:center; }
 #ws-dialog .quote-check input { width:auto; }
 #ws-dialog .quote-builder .button,#ws-dialog .quote-comparison .button {
-  background:#eee8ff; border:1px solid #ded2fc; border-radius:9px; padding:8px 12px; color:#4823a9; font-weight:700;
+  background:#eaf0ff; border:1px solid #cfdbff; border-radius:9px; padding:8px 12px; color:#1939b9; font-weight:700;
 }

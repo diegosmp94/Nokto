@@ -1,11 +1,11 @@
 :root {
   color-scheme: light;
-  --ink: #211b32;
-  --muted: #5e596a;
-  --purple: #6034d3;
-  --purple-dark: #4822ae;
-  --pale: #f5f1fc;
-  --line: #e6e0ef;
+  --ink: #14243a;
+  --muted: #526478;
+  --purple: #244eec;
+  --purple-dark: #1939b9;
+  --pale: #eaf0ff;
+  --line: #dbe3ec;
   --white: #fff;
   --radius: 22px;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -21,7 +21,7 @@ a { color: var(--purple); text-underline-offset: .2em; }
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
-:focus-visible { outline: 3px solid #8255f0; outline-offset: 3px; }
+:focus-visible { outline: 3px solid #5276ff; outline-offset: 3px; }
 .wrap { width: min(1200px, calc(100% - 64px)); margin-inline: auto; }
 .skip { position: absolute; top: -100px; left: 16px; z-index: 20; padding: 12px; background: white; }
 .skip:focus { top: 8px; }
@@ -38,7 +38,7 @@ button { cursor: pointer; }
 .button.secondary { color: var(--purple); background: white; }
 .button.secondary:hover { background: var(--pale); }
 .menu-toggle { display: none; }
-.hero { background: radial-gradient(ellipse at 4% 5%, #eae2fb, transparent 56%), linear-gradient(120deg, #f8f6fc 35%, #eee7fa 100%); overflow: hidden; }
+.hero { background: radial-gradient(ellipse at 4% 5%, #eae2fb, transparent 56%), linear-gradient(120deg, #f3f6f9 35%, #eee7fa 100%); overflow: hidden; }
 .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; gap: clamp(32px, 5vw, 78px); padding-block: clamp(54px, 7vw, 100px); }
 .eyebrow { color: var(--purple); text-transform: uppercase; letter-spacing: .14em; font-weight: 780; font-size: .75rem; margin: 0 0 14px; }
 .spark { font-size: 1rem; margin-right: 5px; }
@@ -83,7 +83,7 @@ p { color: var(--muted); }
 .form-card { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: clamp(20px, 3vw, 36px); box-shadow: 0 8px 36px #35204f0c; }
 label { display: block; color: var(--ink); font-weight: 680; font-size: .91rem; margin-bottom: 6px; }
 label small { color: var(--muted); font-weight: 450; }
-input, select, textarea { width: 100%; min-width: 0; border: 1px solid #cfc7dc; color: var(--ink); background: white; border-radius: 10px; padding: 11px 12px; margin-bottom: 16px; }
+input, select, textarea { width: 100%; min-width: 0; border: 1px solid #cbd7e4; color: var(--ink); background: white; border-radius: 10px; padding: 11px 12px; margin-bottom: 16px; }
 textarea { resize: vertical; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .trap { position: absolute; left: -10000px; height: 1px; overflow: hidden; }
@@ -96,7 +96,7 @@ summary { font-weight: 700; cursor: pointer; }
 details p { margin: 9px 0 0; }
 .partner { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .partner p:last-child { margin-bottom: 0; }
-.footer { border-top: 1px solid var(--line); background: #faf8fe; }
+.footer { border-top: 1px solid var(--line); background: #f3f6f9; }
 .footer-inner { justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-block: 24px; }
 .footer-inner p { margin: 0; }
 .footer-inner div { display: flex; gap: 18px; flex-wrap: wrap; }
@@ -143,7 +143,7 @@ details p { margin: 9px 0 0; }
 .category-icon { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 13px; background: #ede5fc; color: var(--purple); }
 .category-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .category-arrow { color: var(--purple); margin-left: auto; font-size: .9rem; }
-.listings { background: #f7f4fd; }
+.listings { background: #f3f6f9; }
 .filters { display: flex; gap: 14px; align-items: end; padding: 18px; border-radius: 18px; background: white; border: 1px solid var(--line); margin-bottom: 20px; }
 .filters > div { flex: 1; }
 .filters input, .filters select { margin: 0; min-height: 46px; }
