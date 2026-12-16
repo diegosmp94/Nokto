@@ -10,10 +10,10 @@ const workspace = await readFile(new URL('../preview/espace.html', import.meta.u
 await writeFile(new URL('espace.html', dist), workspace.replaceAll('../public/', ''));
 const pricing = await readFile(new URL('../preview/prix.html', import.meta.url), 'utf8');
 await writeFile(new URL('prix.html', dist), pricing.replaceAll('../public/', ''));
-for (const file of ['preview.css','preview.js','admin-demo.js','workspace-demo.js']) {
+for (const file of ['preview-ui.css','preview.js','admin-demo.js','workspace-demo.js']) {
   await copyFile(new URL('../preview/' + file, import.meta.url), new URL(file, dist));
 }
-for (const file of ['styles.css','design.css','category-icons.js','admin.css','admin.js','workspace.css','workspace.js',
+for (const file of ['styles.css','identity.css','category-icons.js','console.css','admin.js','member.css','workspace.js',
   'pricing.css','prix.js','quote-core.js','quote-ui.js','quote-examples.js']) {
   await copyFile(new URL('../public/' + file, import.meta.url), new URL(file, dist));
 }
