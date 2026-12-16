@@ -266,3 +266,21 @@ dialog { border-radius:16px; }
 @media(max-width:760px) {
   .hero h1 { font-size:clamp(2.35rem,9vw,4rem); }
 }
+.brand { flex-shrink:0; }
+.header-inner nav { margin-left:auto; }
+.header-inner nav .button { white-space:nowrap; }
+.nav-dropdown { position:relative; border:0; padding:0; color:var(--ink); }
+.nav-dropdown summary { list-style:none; font-size:.9rem; font-weight:700; cursor:pointer; padding:9px 0; }
+.nav-dropdown summary::-webkit-details-marker { display:none; }
+.nav-dropdown summary::after { content:"⌄"; margin-left:6px; color:var(--purple); }
+.nav-dropdown > div {
+  position:absolute; top:calc(100% + 6px); right:0; z-index:12; min-width:205px;
+  padding:7px; background:white; border:1px solid var(--line); border-radius:10px;
+  box-shadow:0 12px 25px #10223924;
+}
+.header-inner .nav-dropdown a { display:block; padding:9px 10px; border-radius:6px; }
+.header-inner .nav-dropdown a:hover { background:var(--pale); text-decoration:none; }
+@media(max-width:1120px) {
+  .header-inner nav { margin-left:0; }
+  .nav-dropdown > div { position:static; box-shadow:none; margin-bottom:6px; }
+}
