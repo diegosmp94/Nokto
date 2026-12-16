@@ -186,3 +186,29 @@ dialog::backdrop { background:#211b3277; }
 .pill,.avatar,.gate-card,dialog,input,textarea,select,.toast { border-radius:4px; box-shadow:none; }
 .nav-item.active { box-shadow:inset 2px 0 var(--purple); }
 .gate,.business-grid .sensor-card { background:var(--bg); }
+
+/* Hiérarchie de la console */
+.sidebar { position:sticky; top:0; height:100vh; overflow-y:auto; padding:24px 16px 18px; }
+.nav-label { text-transform:none; letter-spacing:.025em; font-size:.77rem; margin-top:20px; }
+.nav-item { font-weight:600; min-height:40px; }
+.topbar { height:64px; }
+.main-content { max-width:1370px; }
+.page-heading h1 { font-size:clamp(1.9rem,3vw,2.7rem); }
+.eyebrow { text-transform:none; letter-spacing:.025em; font-size:.8rem; }
+.stats { gap:12px; }
+.stat { padding:15px 17px; }
+.stat-top { align-items:center; }
+.stat-icon,.stat:nth-child(n) .stat-icon { width:30px; height:30px; background:var(--pale); color:var(--purple-dark); }
+.stat-icon svg { width:18px; height:18px; }
+.stat-arrow { color:var(--muted); font-size:.9rem; }
+.stat-value { font-size:clamp(1.7rem,2.5vw,2.25rem); font-variant-numeric:tabular-nums; margin-top:9px; }
+.panel,.list-panel { padding:20px; }
+.chart .bar { rx:1px; }
+th { background:#f3f5f2; text-transform:none; letter-spacing:0; font-size:.8rem; }
+td,th { padding:11px 10px; }
+.pill { font-weight:650; }
+.gate-card { padding:26px; }
+@media(max-width:760px) {
+  .sidebar { position:fixed; height:auto; inset:0 auto 0 0; }
+  .panel,.list-panel,.stat { padding:13px; }
+}

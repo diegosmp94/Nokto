@@ -3,7 +3,7 @@ const source = await readFile(new URL('../public/admin.html', import.meta.url), 
 const preview = source.replace('data-mode="live"', 'data-mode="demo"')
   .replace('  <script src="/telemetry.js" defer></script>\n','')
   .replaceAll('./assets/', '../public/assets/')
-  .replace('href="./console-layout.css"', 'href="../public/console-layout.css"')
+  .replace('href="./console-design.css"', 'href="../public/console-design.css"')
   .replaceAll('href="./"', 'href="./index.html"')
   .replace('<script src="./admin.js" defer></script>',
     '<script src="./admin-demo.js" defer></script>\n  <script src="../public/admin.js" defer></script>');
@@ -14,7 +14,7 @@ const workspacePreview = workspace.replace('data-mode="live"', 'data-mode="demo"
   .replaceAll('href="/"','href="./index.html"')
   .replaceAll('href="/assets/','href="../public/assets/')
   .replaceAll('src="/assets/','src="../public/assets/')
-  .replace('href="/member-layout.css"','href="../public/member-layout.css"')
+  .replace('href="/member-design.css"','href="../public/member-design.css"')
   .replace('href="/pricing.css"','href="../public/pricing.css"')
   .replace('<script src="/workspace.js" defer></script>',
     '<script src="./workspace-demo.js" defer></script>\n  <script src="../public/workspace.js" defer></script>');
