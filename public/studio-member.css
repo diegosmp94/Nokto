@@ -162,3 +162,23 @@ dialog::backdrop { background:#211b3266; }
   .ws-stat,.ws-card,.ws-panel { padding:13px; }
   .ws-hero { align-items:start; }
 }
+
+/* Surfaces des espaces NOKTO */
+:root { --ink:#192820; --muted:#52645a; --purple:#20664d; --deep:#174b39; --line:#dce5dc; --bg:#f4f7f1; --pale:#e7f0e8; }
+.ws-sidebar { background:#192b22; color:white; border:0; }
+.ws-brand { color:white; }
+.ws-caption,.ws-person small { color:#b8cabc; }
+.ws-role { background:#ffffff0d; border:1px solid #ffffff24; border-radius:18px; }
+.ws-role button { color:#ccdbcf; border:0; border-radius:14px; }
+.ws-role button[aria-pressed="true"] { background:#d0ee9a; color:#192b22; border:0; }
+.ws-nav-button { color:#c8d8ca; border-radius:20px; }
+.ws-nav-button:hover,.ws-nav-button[aria-current="page"] { color:white; background:#344c3a; box-shadow:none; }
+.ws-person { border-color:#ffffff30; }
+.ws-avatar { color:#192b22; background:#c5ed83; border-radius:50%; }
+.ws-hero { background:#e2edda; border:0; border-radius:22px; padding:22px; }
+.ws-stat,.ws-card,.ws-panel { border:0; border-radius:20px; }
+.ws-stats { gap:1px; background:var(--line); border-radius:20px; overflow:hidden; }
+.ws-stat,.ws-stat:nth-child(2n) { border:0; border-radius:0; }
+.ws-primary,.ws-outline { border-radius:999px; }
+.ws-tag { border-radius:999px; }
+.ws-section-head { border:0; padding:0; }

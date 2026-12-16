@@ -212,3 +212,20 @@ td,th { padding:11px 10px; }
   .sidebar { position:fixed; height:auto; inset:0 auto 0 0; }
   .panel,.list-panel,.stat { padding:13px; }
 }
+
+/* Surfaces de la console NOKTO */
+:root { --ink:#192820; --muted:#52645a; --purple:#20664d; --purple-dark:#174b39; --line:#dce5dc; --bg:#f4f7f1; --pale:#e7f0e8; }
+.sidebar { background:#192b22; color:white; border:0; }
+.sidebar .brand { color:white; }
+.workspace-label,.nav-label,.sidebar-footer small { color:#b8cabc; }
+.nav-item { color:#c8d8ca; border-radius:20px; }
+.nav-item:hover,.nav-item.active { background:#344c3a; color:white; box-shadow:none; }
+.nav-item.active { box-shadow:inset 3px 0 #c5ed83; }
+.sidebar-footer { border-color:#ffffff30; }
+.avatar { color:#192b22; background:#c5ed83; border-radius:50%; }
+.stats { gap:1px; background:var(--line); border-radius:22px; overflow:hidden; }
+.stat,.stat:nth-child(2n) { border:0; border-radius:0; }
+.panel,.list-panel,.sensor-card,.gate-card { border:0; border-radius:22px; }
+.primary,.outline,.icon-button { border-radius:999px; }
+.pill { border-radius:999px; }
+.chart .bar,.chart .bar:last-of-type { fill:#39845e; }

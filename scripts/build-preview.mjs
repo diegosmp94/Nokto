@@ -13,7 +13,7 @@ await writeFile(new URL('prix.html', dist), pricing.replaceAll('../public/', '')
 for (const file of ['preview-ui.css','preview.js','admin-demo.js','workspace-demo.js']) {
   await copyFile(new URL('../preview/' + file, import.meta.url), new URL(file, dist));
 }
-for (const file of ['base-layout.css','market-design.css','category-icons.js','console-design.css','admin.js','member-design.css','workspace.js',
+for (const file of ['experience.css','trade-rail.js','base-layout.css','market-design.css','category-icons.js','studio-console.css','admin.js','studio-member.css','workspace.js',
   'pricing.css','prix.js','quote-core.js','quote-ui.js','quote-examples.js']) {
   await copyFile(new URL('../public/' + file, import.meta.url), new URL(file, dist));
 }

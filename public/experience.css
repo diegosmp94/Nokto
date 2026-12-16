@@ -1,0 +1,137 @@
+/* Composition de l’accueil */
+:root {
+  --ink:#192820; --muted:#52645a; --purple:#20664d; --purple-dark:#174b39;
+  --pale:#e7f0e8; --line:#dce5dc;
+}
+body { background:#fafbf8; }
+.site-header { position:sticky; top:0; background:#fafbf8f5; backdrop-filter:blur(14px); border-bottom:0; }
+.header-inner { min-height:70px; }
+.brand { color:#192820; }
+.header-inner nav .button,.button { border-radius:999px; }
+.button { background:#20664d; border-color:#20664d; }
+.button:hover { background:#174b39; }
+.button.secondary { border-radius:999px; }
+.hero {
+  position:relative; isolation:isolate; overflow:visible; border:0; background:none;
+  padding:0 16px; max-width:1640px; margin:0 auto;
+}
+.hero-photo { position:absolute; inset:0 16px; overflow:hidden; border-radius:26px; z-index:-1; background:#23382d; }
+.hero-photo img { width:100%; height:100%; aspect-ratio:auto; object-fit:cover; object-position:50% 43%; }
+.hero-photo::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(90deg,rgba(16,31,24,.94) 0%,rgba(19,34,26,.84) 30%,rgba(22,36,28,.49) 51%,rgba(22,36,28,.06) 76%);
+}
+.hero-grid {
+  display:flex; align-items:center; min-height:clamp(490px,40vw,650px);
+  width:min(1400px,100%); padding:clamp(35px,5vw,82px); margin:auto;
+}
+.hero-content { width:min(650px,58%); position:relative; z-index:1; }
+.hero h1 {
+  font-size:clamp(2.6rem,4.7vw,5.25rem); line-height:1.04; letter-spacing:-.055em;
+  font-weight:740; color:#fff; margin:0 0 16px;
+}
+.hero .intro { font-size:clamp(1rem,1.35vw,1.25rem); color:#e4ebe3; margin:0 0 25px; max-width:510px; }
+.hero-search {
+  display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.9fr) auto; gap:0;
+  align-items:center; padding:6px; border:1px solid #ffffff95; border-radius:26px;
+  background:#fff; box-shadow:0 8px 26px #0e1b1529; margin:0 0 17px;
+}
+.hero-search > div { padding:2px 12px; min-width:0; }
+.hero-search > div + div { border-left:1px solid var(--line); }
+.hero-search label { margin:0; color:#41554a; font-size:.73rem; font-weight:700; }
+.hero-search input,.hero-search select {
+  margin:0; padding:2px 0; min-height:28px; border:0; border-radius:4px;
+  font-size:.93rem; color:#192820; background:#fff;
+}
+.hero-search .button {
+  background:#c5ed83; border:0; color:#17271c; border-radius:999px;
+  min-height:45px; padding:10px 19px; grid-column:auto;
+}
+.hero-search .button:hover { background:#b3df6c; }
+.hero .actions { gap:16px; }
+.hero .actions .button,.hero .text-link { color:#f1f7ed; font-size:.94rem; text-decoration:underline; text-underline-offset:4px; }
+.hero .actions .button:hover,.hero .text-link:hover { color:#c5ed83; }
+#metiers { padding-block:clamp(38px,5vw,78px); }
+.section-heading:has(.rail-controls) { display:flex; align-items:end; justify-content:space-between; margin-bottom:22px; }
+.section-heading:has(.rail-controls) h2 { font-size:clamp(2rem,3.3vw,3rem); }
+.section-heading:has(.rail-controls) p { margin:7px 0 0; color:var(--muted); }
+.rail-controls { display:flex; gap:8px; flex-shrink:0; }
+.rail-controls button {
+  display:grid; place-items:center; width:40px; height:40px; border-radius:50%;
+  border:1px solid var(--line); background:white; color:var(--ink); font-size:1.55rem; line-height:1;
+}
+.rail-controls button:hover:not(:disabled) { background:var(--pale); }
+.rail-controls button:disabled { opacity:.38; cursor:default; }
+#metiers .category-grid {
+  display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory;
+  scrollbar-width:none; border:0; padding:4px 2px 10px;
+}
+#metiers .category-grid::-webkit-scrollbar { display:none; }
+#metiers .category-card {
+  flex:0 0 clamp(130px,15%,190px); min-height:138px; flex-direction:column; justify-content:start;
+  align-items:center; text-align:center; gap:10px; padding:8px 5px; border:0; border-radius:16px;
+  background:transparent; scroll-snap-align:start;
+}
+#metiers .category-icon,#metiers .category-card:nth-child(n) .category-icon {
+  width:67px; height:67px; flex:0 0 67px; border-radius:50%;
+  background:#e6efe4; color:#23583e; display:grid; place-items:center;
+}
+#metiers .category-card:nth-child(3n+2) .category-icon { background:#e8eee8; }
+#metiers .category-card:nth-child(3n) .category-icon { background:#f0eadc; }
+#metiers .category-card:hover .category-icon { background:#d5e8cb; }
+#metiers .category-icon svg { width:30px; height:30px; stroke-width:1.5; }
+#metiers .category-copy { gap:4px; }
+#metiers .category-copy strong { font-size:.98rem; }
+#metiers .category-copy > span { font-size:.76rem; }
+.experience-guide { background:#192b22; color:white; padding:clamp(38px,5vw,78px) 0; scroll-margin-top:70px; }
+.guide-layout { display:grid; grid-template-columns:1fr .85fr; gap:clamp(30px,6vw,95px); align-items:center; }
+.guide-photo { margin:0; }
+.guide-photo img { width:100%; aspect-ratio:1.45; object-fit:cover; border-radius:24px; }
+.guide-photo figcaption { margin-top:8px; font-size:.72rem; color:#c1d0c3; }
+.guide-photo a { color:inherit; }
+.guide-copy .eyebrow { color:#c5ed83; }
+.guide-copy h2 { font-size:clamp(2rem,3.5vw,3.5rem); letter-spacing:-.05em; }
+.guide-steps { list-style:none; padding:0; margin:20px 0 0; }
+.guide-steps li { display:flex; gap:16px; padding:13px 0; border-top:1px solid #ffffff30; }
+.guide-steps li > span { color:#c5ed83; font-size:.88rem; font-variant-numeric:tabular-nums; font-weight:700; }
+.guide-steps h3 { font-size:1.05rem; margin:0 0 4px; letter-spacing:-.02em; }
+.guide-steps p { color:#cbd9ce; margin:0; font-size:.94rem; }
+.listings { background:#edf2eb; }
+.job-card,.role-card { border:0; border-radius:20px; box-shadow:none; }
+.job-card { background:#fff; }
+.role-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.role-card { background:#e4eddf; padding:clamp(20px,3vw,38px); }
+.role-card:nth-child(2) { background:#dce9dc; }
+.role-card h3 { font-size:clamp(1.35rem,2vw,1.8rem); margin:10px 0; }
+.role-card .tag,.tag,.provider-avatar { border-radius:999px; }
+dialog,.form-card,.filters { border-radius:20px; }
+input,select,textarea { border-radius:10px; }
+.hero-search input,.hero-search select { border-radius:4px; }
+@media(max-width:1120px) {
+  .hero-content { width:min(590px,66%); }
+  .hero-search { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+}
+@media(max-width:760px) {
+  .hero { padding:0 10px; }
+  .hero-photo { inset:0 10px; border-radius:20px; }
+  .hero-photo img { object-position:66% 20%; }
+  .hero-photo::after { background:linear-gradient(0deg,#192b22 5%,#192b22f5 45%,#192b2280 68%,#192b2210 100%); }
+  .hero-grid { min-height:0; padding:clamp(180px,42vw,280px) 18px 22px; width:100%; }
+  .hero-content { width:100%; }
+  .hero h1 { font-size:clamp(2rem,8vw,3.2rem); }
+  .hero .intro { margin-bottom:16px; }
+  .hero-search { grid-template-columns:1fr 1fr; border-radius:18px; }
+  .hero-search .button { grid-column:1 / -1; margin-top:5px; }
+  .guide-layout { grid-template-columns:1fr; }
+  .guide-photo img { aspect-ratio:1.8; }
+  .role-cards { grid-template-columns:1fr; }
+  #metiers .category-card { flex-basis:128px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #metiers .category-grid { scroll-behavior:auto; }
+}
+@media(max-width:760px) {
+  .hero-photo { background:#192b22; }
+  .hero-photo img { height:280px; object-position:65% 25%; }
+  .hero-photo::after { height:285px; bottom:auto; background:linear-gradient(0deg,#192b22 0%,#192b2270 36%,transparent 75%); }
+}

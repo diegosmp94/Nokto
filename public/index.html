@@ -13,6 +13,8 @@
   <script src="/telemetry.js" defer></script>
   <script src="/app.js" type="module"></script>
   <title>NOKTO — Services et métiers de proximité</title>
+  <link rel="stylesheet" href="/experience.css">
+  <script src="/trade-rail.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
@@ -40,7 +42,7 @@
   <main id="main">
     <section class="hero">
       <div class="wrap hero-grid">
-        <div>
+        <div class="hero-content">
 
           <h1>Trouvez un prestataire<br class="desktop-break"> près de chez vous</h1>
           <p class="intro">Dépannage, travaux ou entretien. Trouvez le bon professionnel pour votre projet.</p>
@@ -54,16 +56,13 @@
             <a class="text-link" href="#metiers">Explorer les métiers</a>
           </div>
         </div>
-      <figure class="hero-photo">
-        <img src="/assets/menuiserie-atelier.webp" alt="Un menuisier travaille une pièce de bois dans un atelier" width="1400" height="932" fetchpriority="high">
-          <figcaption class="hero-caption"><strong>Menuiserie en atelier</strong><a href="https://www.pexels.com/photo/carpenter-working-in-a-busy-workshop-28513061/" target="_blank" rel="noopener noreferrer">Photo Alax Matias / Pexels</a></figcaption>
-        </figure>
+      <div class="hero-photo" aria-hidden="true"><img src="/assets/intervention-cuisine.webp" alt="" width="1448" height="1086" fetchpriority="high"></div>
 
 
       </div>
     </section>
     <section id="metiers" class="section wrap">
-      <div class="section-heading"><div><h2>Explorer les métiers</h2></div><p>Choisissez un métier pour découvrir les prestataires près de chez vous.</p></div>
+      <div class="section-heading"><div><h2>Explorer les métiers</h2><p>Choisissez le métier dont vous avez besoin.</p></div><div class="rail-controls" aria-label="Défilement des métiers"><button type="button" data-rail="-1" aria-label="Métiers précédents">‹</button><button type="button" data-rail="1" aria-label="Métiers suivants">›</button></div></div>
       <div class="trade-directory"><div class="trade-directory-list"><div id="category-grid" class="category-grid"></div></div></div>
     </section>
     <section id="prestataires" class="section listings">
@@ -92,13 +91,19 @@
         <div id="job-list" class="job-grid"></div>
       </div>
     </section>
-    <section id="fonctionnement" class="section wrap">
-      <p class="eyebrow">Comment ça marche</p><h2>Du besoin à la prestation</h2>
-      <ol class="steps">
-        <li><span>01</span><h3>Décrivez votre besoin</h3><p>Choisissez un métier, une ville et décrivez votre projet.</p></li>
-        <li><span>02</span><h3>Recevez des propositions</h3><p>Les membres intéressés vous proposent un prix et un message.</p></li>
-        <li><span>03</span><h3>Choisissez et évaluez</h3><p>Échangez en privé, sélectionnez une proposition puis laissez un avis après la prestation.</p></li>
-      </ol>
+    <section id="fonctionnement" class="experience-guide">
+      <div class="wrap guide-layout">
+        <figure class="guide-photo"><img src="/assets/menuiserie-atelier.webp" alt="Un menuisier au travail dans un atelier" width="1400" height="932" loading="lazy">
+          <figcaption>Photo <a href="https://www.pexels.com/photo/carpenter-working-in-a-busy-workshop-28513061/" target="_blank" rel="noopener noreferrer">Alax Matias / Pexels</a></figcaption>
+        </figure>
+        <div class="guide-copy"><p class="eyebrow">Comment ça marche</p><h2>Du besoin à la prestation</h2>
+          <ol class="guide-steps">
+            <li><span>01</span><div><h3>Décrivez votre besoin</h3><p>Choisissez un métier et une ville.</p></div></li>
+            <li><span>02</span><div><h3>Recevez des propositions</h3><p>Comparez les devis et les profils.</p></div></li>
+            <li><span>03</span><div><h3>Choisissez et évaluez</h3><p>Sélectionnez un devis puis laissez un avis après la prestation.</p></div></li>
+          </ol>
+        </div>
+      </div>
     </section>
     <section id="espaces" class="section listings"><div class="wrap">
       <div class="section-heading"><div><p class="eyebrow">Espaces NOKTO</p><h2>Choisissez votre espace</h2></div><p>Un même compte permet de publier des demandes et de proposer ses services.</p></div>
