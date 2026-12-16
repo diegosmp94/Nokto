@@ -20,6 +20,8 @@ on:
       - 'public/base-layout.css'
       - 'public/market-design.css'
       - 'public/experience.css'
+      - 'public/mobile.css'
+      - 'public/mobile-ui.js'
       - 'public/trade-rail.js'
       - 'public/category-icons.js'
       - 'public/assets/**'
