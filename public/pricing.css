@@ -29,3 +29,5 @@
 #ws-dialog .quote-builder .button,#ws-dialog .quote-comparison .button {
   background:#e8f1ed; border:1px solid #ccded6; border-radius:9px; padding:8px 12px; color:#10534c; font-weight:700;
 }
+.pricing-panel,.quote-formula,.quote-offer,.quote-line,.quote-summary,
+.quote-builder input:not([type="checkbox"]),.quote-comparison input:not([type="checkbox"]),.quote-comparison select { border-radius:4px; }

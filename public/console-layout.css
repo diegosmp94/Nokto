@@ -180,3 +180,9 @@ dialog::backdrop { background:#211b3277; }
 .gate { background:var(--bg); }
 .demo-notice { background:#edf2ef; color:#35564b; }
 .chart .bar,.chart .bar:last-of-type { fill:var(--purple); }
+
+/* Contrôles et surfaces */
+.primary,.outline,.icon-button,.nav-item,.stat,.panel,.list-panel,.sensor-card,
+.pill,.avatar,.gate-card,dialog,input,textarea,select,.toast { border-radius:4px; box-shadow:none; }
+.nav-item.active { box-shadow:inset 2px 0 var(--purple); }
+.gate,.business-grid .sensor-card { background:var(--bg); }

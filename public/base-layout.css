@@ -225,3 +225,10 @@ dialog::backdrop { background: #20133180; }
   --pale:#e8f1ed; --line:#dce2df;
 }
 :focus-visible { outline:3px solid #397f74; outline-offset:3px; }
+
+/* Géométrie des contrôles */
+.button,.button.small,.menu-toggle,input,select,textarea { border-radius:4px; }
+.filters,.form-card,.job-card,.role-card,.steps li,dialog { border-radius:4px; box-shadow:none; }
+.tag,.provider-avatar,.close { border-radius:4px; }
+.filters { box-shadow:none; }
+dialog { border:1px solid var(--line); }

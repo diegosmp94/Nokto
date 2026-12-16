@@ -125,3 +125,12 @@ dialog::backdrop { background:#211b3266; }
 .ws-primary { border-radius:8px; }
 .ws-tag { border-radius:6px; }
 .ws-demo { background:#edf2ef; color:#35564b; }
+
+/* Contrôles et surfaces */
+.ws-role,.ws-role button,.ws-nav-button,.ws-outline,.ws-primary,.ws-avatar,
+.ws-hero,.ws-stat,.ws-card,.ws-panel,.ws-tag,.ws-notice,.ws-empty,
+#ws-dialog input,#ws-dialog select,#ws-dialog textarea,dialog { border-radius:4px; }
+.ws-hero { background:#f2f4f1; }
+.ws-role button[aria-pressed="true"] { box-shadow:none; border-bottom:2px solid var(--purple); }
+.ws-nav-button[aria-current="page"] { box-shadow:inset 2px 0 var(--purple); }
+.ws-stat,.ws-card,.ws-panel { box-shadow:none; }
