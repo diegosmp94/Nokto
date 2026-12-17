@@ -24,6 +24,8 @@
   const disputes=[{id:id(71),title:'Monter une bibliothèque',amount:24000,reason:'Une pièce manque dans le montage réalisé.',
     status:'open',created_at:ago(1)}];
   const lists = { providers,members,jobs,reports,reviews,tickets,payments,audit };
+  lists.review_queue=reviews;
+  const catalog=['Plomberie','Électricité','Menuiserie','Peinture','Maçonnerie','Rénovation','Ménage','Jardinage','Déménagement','Informatique','Climatisation et chauffage','Carrelage','Montage de meubles','Installation de cuisine','Services à la personne','Autres services'].map(name=>({name,active:1}));
   let elevated = true, auditId = 100, failedMail=true;
   const labels = { 'approve-provider':'approved','reject-provider':'rejected' };
   const lower = x => String(x ?? '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -59,6 +61,17 @@
       d.status=body.decision==='reject'?'rejected':'refunded';return {status:d.status};
     }
     if(/^notifications\/[^/]+\/retry$/.test(route) && method==='POST'){failedMail=false;return {ok:true};}
+    if(route==='conversions')return {days:Number(url.searchParams.get('days')) || 30,
+      counts:{search:138,profile_view:82,favorite_add:21},jobs:{created:18,assigned:12,completed:8}};
+    if(route==='catalog' && method==='GET')return catalog;
+    if(route==='catalog' && method==='POST'){
+      if(!body?.name || (body.reason || '').trim().length<5)throw new Error('Nom et motif requis.');
+      const item=catalog.find(c=>lower(c.name)===lower(body.name));
+      if(body.operation==='add'){if(item)throw new Error('Métier existant.');catalog.push({name:body.name,active:1});}
+      else {if(!item)throw new Error('Métier introuvable.');item.active=Number(body.operation==='enable');}
+      audit.unshift({id:id(auditId++),action:'catalog-'+body.operation,actor:'Administration démo',reason:body.reason,created_at:ago(0)});
+      return {ok:true};
+    }
     if (route === 'pricing') return {days:90,
       quotes:[{category:'Plomberie',n:24,providers:8,p25:12000,p50:18500,p75:26000},
         {category:'Menuiserie',n:18,providers:7,p25:21000,p50:31000,p75:42000}],
@@ -93,6 +106,7 @@
           const provider = target('providers'); if (provider) provider.suspended_at = item.suspended_at; }
       } else if (['hide-job','restore-job'].includes(action)) { item = target('jobs'); if (item) item.status = action === 'hide-job' ? 'hidden' : 'open'; }
       else if (['hide-review','restore-review'].includes(action)) { item = target('reviews'); if (item) item.hidden = action === 'hide-review' ? 1 : 0; }
+      else if (action === 'close-review-report') { item=target('reviews'); if(item)lists.review_queue=[]; }
       else if (action === 'close-ticket') { item = target('tickets'); if (item) item.status = 'closed'; }
       else if (action === 'resolve-report') { item = target('reports'); if (item) item.resolved_at = ago(0); }
       if (!item) throw new Error('Élément introuvable.');

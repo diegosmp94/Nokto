@@ -71,6 +71,21 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     assert.equal(search.data.items[0].professional_status, 'pending');
     assert.equal(search.data.items[0].email, undefined);
     assert.equal((await call('/providers/' + provider.id)).status, 200);
+    assert.equal((await call('/providers?q=fuite')).data.total,2);
+    assert.equal((await call('/providers?q=peinture&sort=name')).data.total,1);
+    assert.equal((await call('/providers?rating=4.5')).data.total,0);
+    assert.equal((await call('/providers?sort=unsafe')).status,400);
+    assert.equal((await post('/favorites/'+provider.id,{},owner)).status,200);
+    assert.deepEqual((await call('/favorites',{cookie:owner.cookie})).data,[provider.id]);
+    assert.deepEqual((await call('/providers?favorites=1',{cookie:owner.cookie})).data.items.map(p=>p.id),[provider.id]);
+    assert.equal((await call('/providers?favorites=1',{cookie:outsider.cookie})).data.total,0);
+    assert.equal((await call('/providers?favorites=1')).status,401);
+    assert.equal((await call('/favorites/'+provider.id,{method:'DELETE',cookie:owner.cookie,from:'https://example.org'})).status,403);
+    assert.equal((await call('/favorites/'+provider.id,{method:'DELETE',cookie:owner.cookie})).status,200);
+    assert.deepEqual((await call('/favorites',{cookie:owner.cookie})).data,[]);
+    assert.equal((await post('/discovery/event',{event:'search'})).status,200);
+    assert.equal((await post('/discovery/event',{event:'private'})).status,400);
+
     const job = { category:'Plomberie', city:'Créteil', title:'Changer un robinet', description:'Remplacer un robinet de cuisine cette semaine.' };
     assert.equal((await post('/jobs',job,outsider)).status,403);
     assert.equal((await call('/workspace',{cookie:outsider.cookie})).data.canPublish,false);
@@ -122,10 +137,16 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     const budgeted=await post('/jobs',{...job,title:'Réparer une canalisation',budgetMinCents:10000,budgetMaxCents:20000,
       shareBudget:false,urgency:'semaine',materials:'prestataire'},owner);
     assert.equal(budgeted.status,201);
+    assert.equal((await call('/history')).status,401);
+    assert.equal((await call('/history?kind=invalid',{cookie:owner.cookie})).status,400);
+    const history=await call('/history?kind=demande',{cookie:owner.cookie});
+    assert.ok(history.data.items.some(x=>x.id===budgeted.data.id));
+    assert.ok(!(await call('/history?kind=demande',{cookie:outsider.cookie})).data.items.some(x=>x.id===budgeted.data.id));
+
     const occasional=outsider;
     assert.equal((await post('/jobs',job,occasional)).status,403);
     assert.equal((await post('/jobs/'+budgeted.data.id+'/offers',{message:'Disponible pour deux heures.',
-      formulas:[{label:'Horaire',days:1,lines:[{label:'Main-d’œuvre',billingUnit:'heure',quantityMilli:2000,unitCents:5000}]}]},occasional)).status,201);
+      formulas:[{label:'Horaire',days:1,lines:[{label:'Main-d’œuvre',billingUnit:'prestation',quantityMilli:1000,unitCents:10000}]}]},occasional)).status,201);
     const publicJob=await call('/jobs/'+budgeted.data.id);
     assert.equal(publicJob.data.budget_max_cents,null);
     assert.equal((await call('/jobs/'+budgeted.data.id,{cookie:owner.cookie})).data.budget_max_cents,20000);
@@ -133,14 +154,14 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     assert.equal((await post('/billing/profile',{...billingProfile,vatMode:'vat',vatNumber:'FRXX123456789'},provider)).status,200);
     const structured=await post('/jobs/'+budgeted.data.id+'/offers',{message:'Intervention et fournitures détaillées.',
       formulas:[{label:'Standard',days:2,discountBps:1000,taxBps:2000,lines:[
-        {label:'Main-d’œuvre',billingUnit:'heure',quantityMilli:2000,unitCents:5000,optional:false},
+        {label:'Main-d’œuvre',billingUnit:'prestation',quantityMilli:1000,unitCents:10000,optional:false},
         {label:'Fournitures',quantityMilli:1000,unitCents:2000,optional:true}]}]},provider);
     assert.equal(structured.status,201);
     assert.equal((await call('/jobs/'+budgeted.data.id+'/quotes',{cookie:outsider.cookie})).status,404);
     const comparison=await call('/jobs/'+budgeted.data.id+'/quotes',{cookie:owner.cookie});
     const option=comparison.data.offers.find(o=>o.id===structured.data.id).formulas[0];
     assert.equal(option.lines.length,2);
-    assert.equal(option.lines[0].billingUnit,'heure');
+    assert.equal(option.lines[0].billingUnit,'prestation');
     assert.equal(option.lines[1].billingUnit,'prestation');
     assert.equal((await post('/jobs/'+budgeted.data.id+'/offers',{message:'Tarif invalide pour test.',
       formulas:[{label:'Standard',days:1,lines:[{label:'Travail',billingUnit:'jour',quantityMilli:1000,unitCents:1000}]}]},provider)).status,400);

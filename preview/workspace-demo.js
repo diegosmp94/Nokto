@@ -26,6 +26,13 @@
   let unread=2, serial=100;
   window.NOKTO_WORKSPACE_DEMO=async (path,method,body) => {
     if (path==='/me') return {member};
+    if(path.startsWith('/history?')) {
+      const params=new URLSearchParams(path.split('?')[1]),kind=params.get('kind');
+      const items=[...jobs.map(j=>({kind:'demande',id:j.id,title:j.title,status:j.status,created_at:j.created_at})),
+        ...offers.map(o=>({kind:'devis',id:o.id,title:o.title,status:o.status,created_at:ago(1)})),
+        ...documents.map(d=>({kind:'document',id:d.id,title:d.title,status:d.kind,created_at:d.createdAt}))];
+      return {items:items.filter(i=>!kind || i.kind===kind).sort((a,b)=>b.created_at.localeCompare(a.created_at)),next:null};
+    }
     if (path==='/billing/profile') {
       if(method==='POST')billingProfile={...body,mandateAt:body.mandate?new Date().toISOString():null};
       return {profile:billingProfile};

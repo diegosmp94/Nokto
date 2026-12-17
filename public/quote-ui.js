@@ -37,12 +37,12 @@ export function createQuoteBuilder() {
   let serial=0;
   function addLine(formula,initial={}) {
     const row=el('div','','quote-line'), desc=field('Désignation',initial.label || '','Ex. Main-d’œuvre','text'),
-      qty=field('Quantité (heures ou prestations)','1'), unit=field('Prix par unité avant taxe','','Ex. 80,00');
+      qty=field('Nombre de prestations','1'), unit=field('Prix par unité avant taxe','','Ex. 80,00');
     const billing=el('select'), billingWrap=el('label','','field');
-    for (const [value,label] of [['prestation','À la prestation'],['heure','À l’heure']]) {
+    for (const [value,label] of [['prestation','À la prestation']]) {
       const o=el('option',label); o.value=value; billing.append(o);
     }
-    billing.value=initial.billingUnit || 'prestation';
+    billing.value='prestation';
     billingWrap.append(el('span','Mode de tarification'),billing);
     const optional=el('input'); optional.type='checkbox';
     const check=el('label','','quote-check'); check.append(optional,document.createTextNode('Option facultative'));
@@ -76,7 +76,7 @@ export function createQuoteBuilder() {
     line.desc.input.value ||= 'Intervention'; line.qty.input.value='1'; line.unit.input.value=(sale/100).toFixed(2);
     line.billing.value='prestation'; line.optional.checked=false; f.discount.input.value=String(discount/100); f.tax.input.value=String(tax/100); update();
   }
-  root.append(el('p','Choisissez un tarif à la prestation ou à l’heure. Pour un tarif horaire, indiquez le nombre d’heures prévu. Les options restent facultatives.','fine'),list,
+  root.append(el('p','Le prix est fixé à la prestation. Précisez le périmètre et les options dans chaque formule.','fine'),list,
     btn('Ajouter une formule',()=>{addFormula();update();}),output,error);
   root.addEventListener('input',update); root.addEventListener('change',update);
   addFormula();
@@ -170,7 +170,7 @@ export function renderQuoteDetail(data) {
 }
 export function createPriceSimulator(onApply=null) {
   const root=el('div','','quote-builder'), grid=el('div','','quote-fields'), out=el('div','','quote-total');
-  const fields={hours:field('Heures de travail','2'),hourCost:field('Coût horaire interne (€)',''),
+  const fields={labor:field('Coût interne estimé de la prestation (€)','0'),
     material:field('Coût des fournitures (€)','0'),travel:field('Déplacement et autres coûts (€)','0'),
     markup:field('Majoration sur coûts (%)','20'),discount:field('Remise commerciale (%)','0'),tax:field('TVA (%) si applicable','0')};
   for(const f of Object.values(fields)) grid.append(f.wrap);
@@ -178,7 +178,7 @@ export function createPriceSimulator(onApply=null) {
   const apply=onApply ? btn('Reporter sur la première ligne et ses taux',()=>{if(estimate)onApply(estimate);}) : null;
   function update() {
     try {
-      const cost=Math.round(number(fields.hours.input,3)*number(fields.hourCost.input)/1000)+number(fields.material.input)+number(fields.travel.input);
+      const cost=number(fields.labor.input)+number(fields.material.input)+number(fields.travel.input);
       const markup=number(fields.markup.input), discount=number(fields.discount.input), tax=number(fields.tax.input);
       if(markup>100000 || discount>10000 || tax>10000) throw new Error('Pourcentage hors limites.');
       const sale=Math.round(cost*(10000+markup)/10000);

@@ -1,4 +1,7 @@
+import { matchesSearch } from '../public/discovery-core.js';
+import { renderCityMap } from '../public/discovery-map.js';
 'use strict';
+const favorites=new Set();let favoritesOnly=false,mapOpen=false;
 const categories = ['Plomberie','Électricité','Menuiserie','Peinture','Maçonnerie','Rénovation','Ménage','Jardinage','Déménagement','Informatique','Climatisation et chauffage','Carrelage','Montage de meubles','Installation de cuisine','Services à la personne','Autres services'];
 const providers = [
   { name:'Atelier Démo Cuisine', city:'Créteil', trade:'Installation de cuisine', rating:'4,9', reviews:24, kind:'Professionnel' },
@@ -24,7 +27,12 @@ function dialog(title, ...children) {
 }
 function normalize(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
 function render(trade = '', city = '') {
-  const found = providers.filter(p => (!trade || p.trade === trade) && (!city || normalize(p.city).includes(normalize(city))));
+  const query=$('#discovery-query').value, rating=Number($('#discovery-rating').value), sort=$('#discovery-sort').value;
+  const found = providers.filter(p => (!trade || p.trade === trade) && (!city || normalize(p.city).includes(normalize(city))) &&
+    matchesSearch(p.name+' '+p.city+' '+p.trade,query) && Number(p.rating.replace(',','.'))>=rating && (!favoritesOnly || favorites.has(p.name)));
+  if(sort==='rating')found.sort((a,b)=>Number(b.rating.replace(',','.'))-Number(a.rating.replace(',','.')));
+  if(sort==='reviews')found.sort((a,b)=>b.reviews-a.reviews);
+  if(mapOpen)renderCityMap($('#demo-map-panel'),found);
   $('#results').textContent = found.length ? found.length + ' profil(s) fictif(s) trouvé(s).' : 'Aucun profil de démonstration pour cette recherche.';
   $('#providers').replaceChildren(...found.map(p => {
     const card = node('article','','job-card');
@@ -33,6 +41,10 @@ function render(trade = '', city = '') {
       button('Voir le profil',() => dialog(p.name,node('p',p.kind + ' · ' + p.city),node('p',p.trade),
         node('p','★ ' + p.rating + '/5 · ' + p.reviews + ' avis fictifs'),
         node('p','« Intervention réalisée comme prévu. » · Avis fictif','demo-note'),
+        button(favorites.has(p.name)?'Retirer des favoris':'Ajouter aux favoris',()=>{
+          if(favorites.has(p.name))favorites.delete(p.name);else favorites.add(p.name);
+          $('#dialog').close();render($('#trade').value,$('#city').value.trim());
+        }),
         button('Simuler une demande',() => requestDemo(p)))));
     return card;
   }));
@@ -60,7 +72,18 @@ for (const cat of categories) {
   card.addEventListener('click',() => search(cat,'')); $('#categories').append(card);
 }
 $('#search').addEventListener('submit',e => { e.preventDefault(); search($('#trade').value,$('#city').value.trim()); });
-$('#reset').addEventListener('click',() => search('',''));
+$('#reset').addEventListener('click',() => {
+  favoritesOnly=false;$('#demo-favorites').setAttribute('aria-pressed','false');
+  $('#discovery-query').value='';$('#discovery-rating').value='0';$('#discovery-sort').value='relevance';search('','');
+});
+$('#discovery-search').addEventListener('submit',e=>{e.preventDefault();render($('#trade').value,$('#city').value.trim());});
+$('#demo-map').addEventListener('click',()=>{
+  mapOpen=!mapOpen;$('#demo-map-panel').hidden=!mapOpen;$('#demo-map').setAttribute('aria-expanded',String(mapOpen));
+  $('#demo-map').textContent=mapOpen?'Masquer la carte':'Afficher la carte';render($('#trade').value,$('#city').value.trim());
+});
+$('#demo-favorites').addEventListener('click',()=>{
+  favoritesOnly=!favoritesOnly;$('#demo-favorites').setAttribute('aria-pressed',String(favoritesOnly));render($('#trade').value,$('#city').value.trim());
+});
 $('#close').addEventListener('click',() => $('#dialog').close());
 $('#menu').addEventListener('click',() => {
   const open = $('#menu').getAttribute('aria-expanded') !== 'true';

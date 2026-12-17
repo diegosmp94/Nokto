@@ -85,8 +85,8 @@ test('facturation, réservations, litiges et pilotage de bout en bout',async()=>
     const createJob=async()=>{
       const j=await post('/jobs',job,owner);assert.equal(j.status,201);
       const offer=await post('/jobs/'+j.data.id+'/offers',{message:'Intervention avec main-d’œuvre.',
-        formulas:[{label:'Standard',days:1,taxBps:2000,lines:[{label:'Main-d’œuvre',billingUnit:'heure',
-          quantityMilli:2000,unitCents:5000}]}]},provider);
+        formulas:[{label:'Standard',days:1,taxBps:2000,lines:[{label:'Main-d’œuvre',billingUnit:'prestation',
+          quantityMilli:1000,unitCents:10000}]}]},provider);
       assert.equal(offer.status,201);
       const quote=await call('/jobs/'+j.data.id+'/quotes',{cookie:owner.cookie});
       return {id:j.data.id,offer:offer.data.id,option:quote.data.offers[0].formulas[0].id};

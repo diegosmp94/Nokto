@@ -50,6 +50,17 @@ test('console administrateur, contrôle des droits et journal', async () => {
     assert.equal(elevated.status,200);
     const cookie=admin.cookie + '; ' + elevated.cookie;
     assert.equal((await call('/admin/session',{cookie})).data.elevated,true);
+    assert.equal((await call('/admin/catalog',{cookie:client.cookie})).status,403);
+    assert.equal((await post('/admin/catalog',{operation:'add',name:'Serrurerie',reason:'Nouveau métier'},cookie)).status,200);
+    assert.ok((await call('/categories')).data.includes('Serrurerie'));
+    assert.equal((await post('/admin/catalog',{operation:'add',name:'serrurerie',reason:'Nouveau métier'},cookie)).status,409);
+    assert.equal((await post('/admin/catalog',{operation:'disable',name:'Serrurerie',reason:'Maintenance'},cookie)).status,200);
+    assert.ok(!(await call('/categories')).data.includes('Serrurerie'));
+    assert.equal((await post('/admin/catalog',{operation:'enable',name:'Serrurerie',reason:'Reprise du service'},cookie)).status,200);
+    assert.equal((await post('/discovery/event',{event:'search'})).status,200);
+    assert.equal((await call('/admin/conversions?days=7',{cookie})).data.counts.search,1);
+    assert.equal((await call('/admin/conversions',{cookie:client.cookie})).status,403);
+    assert.equal((await call('/admin/list?section=review_queue',{cookie})).status,200);
     const overview=await call('/admin/overview',{cookie});
     assert.equal(overview.status,200); assert.equal(overview.data.pendingProviders,1);
     assert.equal(overview.data.series.length,14);

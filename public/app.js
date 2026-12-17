@@ -1,4 +1,5 @@
 'use strict';
+import { renderCityMap } from './discovery-map.js';
 import { parseDecimal } from './quote-core.js';
 import { createQuoteBuilder, renderComparison, renderQuoteDetail, euro } from './quote-ui.js';
 
@@ -13,7 +14,29 @@ let settings = {};
 let afterLogin = null;
 let providerOffset = 0;
 let providerRequest = 0;
-let providerFilters = { category:'', city:'' };
+let providerFilters = { category:'', city:'', q:'', rating:'0', sort:'relevance', favorites:false };
+let providerItems=[], favoriteIds=new Set(), mapOpen=false;
+function discoveryEvent(event) {
+  if(navigator.doNotTrack==='1' || navigator.globalPrivacyControl===true)return;
+  fetch('/api/discovery/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event}),credentials:'omit',keepalive:true}).catch(()=>{});
+}
+async function refreshFavorites() {
+  favoriteIds=new Set();
+  if(me?.verified)try {favoriteIds=new Set(await api('/favorites'));}catch{}
+}
+function favoriteButton(id) {
+  const b=btn(favoriteIds.has(id)?'Retirer des favoris':'Ajouter aux favoris',()=>needLogin(async()=>{
+    try {
+      if(!favoriteIds.size)await refreshFavorites();
+      const saved=favoriteIds.has(id);
+      await api('/favorites/'+id,saved?'DELETE':'POST',saved?undefined:{});
+      if(saved)favoriteIds.delete(id);else favoriteIds.add(id);
+      b.textContent=saved?'Ajouter aux favoris':'Retirer des favoris';
+      if(providerFilters.favorites && saved)loadProviders();
+    } catch(e){message(e);}
+  }),true);
+  return b;
+}
 const icons = window.NOKTO_ICONS;
 
 function el(tag, attrs = {}, ...children) {
@@ -237,6 +260,8 @@ async function showProvider(providerId) {
   openModal('Profil du prestataire', el('p', {}, 'Chargement…'));
   try {
     const p = await api('/providers/' + encodeURIComponent(providerId));
+    discoveryEvent('profile_view');
+    await refreshFavorites();
     const nodes = [
       el('div', { class:'provider-avatar' }, p.name.slice(0, 1).toUpperCase()),
       el('p', { class:'location' }, '⌖ ' + p.city),
@@ -244,6 +269,7 @@ async function showProvider(providerId) {
       el('p', {}, p.trades.join(' · ')),
       el('p', { class:'fine' }, p.reviews ? '★ ' + Number(p.rating).toFixed(1) + '/5 · ' + p.reviews + ' avis' : 'Aucun avis pour le moment')
     ];
+    if(me?.id!==p.id)nodes.push(favoriteButton(p.id));
     if (p.kind === 'professionnel') {
       nodes.push(el('p', {}, p.business_name + ' · SIRET ' + p.siret),
         el('p', {}, p.business_address),
@@ -273,7 +299,10 @@ function reportReview(publicId) {
 }
 function setProviderSearch(category, city, push = true) {
   const validCategory = categories.includes(category) ? category : '';
-  providerFilters = { category:validCategory, city:city || '' };
+  providerFilters = { category:validCategory, city:city || '',
+    q:$('#provider-query').value.trim(),rating:$('#provider-rating').value,sort:$('#provider-sort').value,favorites:false };
+  $('#show-favorites').setAttribute('aria-pressed','false');
+  if(push)discoveryEvent('search');
   for (const id of ['#hero-category', '#provider-category']) $(id).value = validCategory;
   for (const id of ['#hero-city', '#provider-city']) $(id).value = city || '';
   if (push) {
@@ -291,7 +320,7 @@ async function loadProviders(append = false) {
   const info = $('#provider-status');
   const list = $('#provider-list'), more = $('#more-providers');
   const request = ++providerRequest;
-  if (!append) { providerOffset = 0; list.replaceChildren(); }
+  if (!append) { providerOffset = 0; providerItems=[]; list.replaceChildren(); }
   info.textContent = 'Recherche des prestataires…';
   more.disabled = true;
   try {
@@ -299,9 +328,13 @@ async function loadProviders(append = false) {
     const { category, city } = providerFilters;
     if (category) params.set('category', category);
     if (city) params.set('city', city);
+    for(const key of ['q','rating','sort'])if(providerFilters[key])params.set(key,providerFilters[key]);
+    if(providerFilters.favorites)params.set('favorites','1');
     const result = await api('/providers?' + params);
     if (request !== providerRequest) return;
+    providerItems.push(...result.items);
     list.append(...result.items.map(providerCard));
+    if(mapOpen)renderCityMap($('#provider-map'),providerItems);
     providerOffset += result.items.length;
     info.textContent = result.total
       ? result.total + (result.total === 1 ? ' profil trouvé.' : ' profils trouvés.')
@@ -551,7 +584,21 @@ $('#hero-search').addEventListener('submit', (event) => {
 $('#provider-search').addEventListener('submit', (event) => {
   event.preventDefault(); setProviderSearch($('#provider-category').value, $('#provider-city').value.trim());
 });
-$('#clear-provider-search').addEventListener('click', () => setProviderSearch('', ''));
+$('#clear-provider-search').addEventListener('click', () => {
+  $('#provider-query').value='';$('#provider-rating').value='0';$('#provider-sort').value='relevance';setProviderSearch('', '');
+});
+$('#show-map').addEventListener('click',()=>{
+  mapOpen=!mapOpen;$('#provider-map').hidden=!mapOpen;
+  $('#show-map').setAttribute('aria-expanded',String(mapOpen));
+  $('#show-map').textContent=mapOpen?'Masquer la carte':'Afficher la carte';
+  if(mapOpen)renderCityMap($('#provider-map'),providerItems);
+});
+$('#show-favorites').addEventListener('click',()=>needLogin(async()=>{
+  providerFilters={category:'',city:'',q:'',rating:'0',sort:'relevance',favorites:true};
+  for(const id of ['#provider-category','#provider-city','#provider-query'])$(id).value='';
+  $('#provider-rating').value='0';$('#provider-sort').value='relevance';
+  $('#show-favorites').setAttribute('aria-pressed','true');await loadProviders();
+}));
 $('#more-providers').addEventListener('click', () => loadProviders(true));
 function restoreProviderSearch() {
   const params = new URLSearchParams(location.search);

@@ -8,7 +8,7 @@ Plateforme de mise en relation de professionnels demandeurs et de prestataires a
 
 Le professionnel demandeur peut renseigner une fourchette de budget, un délai et la personne chargée des fournitures. Le budget reste privé sauf si le demandeur choisit explicitement de le partager. Il peut comparer les formules par prix total, délai ou note, filtrer selon son budget et sélectionner des options.
 
-Le prestataire peut préparer jusqu’à cinq formules, avec des lignes à la prestation ou à l’heure, des options facultatives, un délai, une remise et un taux de TVA applicable à la formule. Le simulateur local aide à calculer un prix de vente à partir des coûts, de la majoration, de la remise et de la TVA renseignés. Les coûts internes restent dans le navigateur. Les heures prévues sont renseignées dans le devis. Le total retenu est fixe et aucun décompte automatique du temps réel n’est effectué. Les formules envoyées sont figées. Le serveur recalcule le prix retenu en centimes et le paiement utilise ce montant. La commission NOKTO de 10 % est incluse dans le total payé. Les devis forfaitaires antérieurs restent utilisables.
+Le prestataire peut préparer jusqu’à cinq formules, avec des lignes à la prestation uniquement, des options facultatives, un délai, une remise et un taux de TVA applicable à la formule. Le simulateur local aide à calculer un prix de vente à partir des coûts, de la majoration, de la remise et de la TVA renseignés. Les coûts internes restent dans le navigateur. Les quantités correspondent à des nombres entiers de prestations. Les anciens devis restent consultables selon leurs conditions initiales. Le total retenu est fixe et aucun décompte automatique du temps réel n’est effectué. Les formules envoyées sont figées. Le serveur recalcule le prix retenu en centimes et le paiement utilise ce montant. La commission NOKTO de 10 % est incluse dans le total payé. Les devis forfaitaires antérieurs restent utilisables.
 
 La rubrique Analyse des prix de l’administration affiche les répartitions des premières formules proposées et des prestations payées sur 90 jours, pour les demandes publiques. Une catégorie apparaît à partir de cinq prestataires distincts. Les percentiles sont calculés sur les observations, sans ajustement automatique des prix. Les périmètres des prestations peuvent différer. Le taux de TVA doit être renseigné selon la situation du prestataire. Le calcul actuel applique un taux unique par formule.
 
@@ -163,3 +163,11 @@ Dans **Settings → Pages → Build and deployment → Source**, choisir **GitHu
 GitHub Pages pour un dépôt privé dépend de l’offre GitHub. Vérifier la visibilité du site dans les paramètres avant publication. Le serveur Node.js, SQLite, les comptes et les paiements de la version complète nécessitent un hébergement serveur distinct.
 
 Pour construire localement l’aperçu, utiliser `node scripts/sync-preview-admin.mjs && node scripts/build-preview.mjs`, puis servir le répertoire `dist/` avec un serveur HTTP. Après modification de `public/admin.html`, régénérer et enregistrer `preview/admin.html` avec le premier script.
+
+## Annuaire et administration
+
+La recherche accepte les mots-clés et certains synonymes de métiers, les notes et les tris. Les favoris sont privés et associés au compte. La carte présente les centres approximatifs des villes présentes dans `public/discovery-core.js`. Les villes absentes de ce référentiel ne sont pas affichées sur la carte. Les liens externes ouvrent OpenStreetMap sur la ville.
+
+La console permet de gérer les métiers, de traiter les signalements d’avis et de consulter le journal des décisions. Désactiver un métier le retire des choix pour les nouvelles demandes. Les données historiques sont conservées.
+
+Les indicateurs de recherche et de consultation sont des compteurs anonymes d’événements, sans identification des visiteurs. Ils peuvent compter plusieurs actions d’une même personne. Les taux d’attribution et de fin sont calculés sur les demandes créées durant la période choisie.

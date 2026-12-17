@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="../public/market-design.css">
   <link rel="stylesheet" href="preview-ui.css">
   <script src="../public/category-icons.js" defer></script>
-  <script src="preview.js" defer></script>
+  <script type="module" src="preview.js"></script>
   <link rel="stylesheet" href="../public/experience.css">
   <script src="../public/trade-rail.js" defer></script>
 <link rel="stylesheet" href="../public/mobile.css">
@@ -52,6 +52,15 @@
     </section>
     <section id="prestataires" class="section listings"><div class="wrap">
       <p class="eyebrow">Annuaire</p><h2>Trouver un prestataire</h2>
+      <form id="discovery-search" class="filters">
+        <div><label for="discovery-query">Mot-clé</label><input id="discovery-query" placeholder="Ex. fuite, cuisine" maxlength="100"></div>
+        <div><label for="discovery-rating">Note minimale</label><select id="discovery-rating"><option value="0">Toutes</option><option value="4.5">4,5/5</option><option value="4.8">4,8/5</option></select></div>
+        <div><label for="discovery-sort">Trier par</label><select id="discovery-sort"><option value="relevance">Pertinence</option><option value="rating">Note</option><option value="reviews">Nombre d’avis</option></select></div>
+        <button class="button" type="submit">Filtrer</button>
+      </form>
+      <div class="discovery-actions"><button class="button secondary" id="demo-map" aria-expanded="false">Afficher la carte</button>
+        <button class="button secondary" id="demo-favorites" aria-pressed="false">Mes favoris</button></div>
+      <section id="demo-map-panel" class="discovery-map" hidden aria-label="Carte des villes"></section>
       <p id="results" role="status"></p><div id="providers" class="job-grid"></div>
       <button id="reset" class="button secondary small more">Afficher tous les profils</button>
     </div></section>

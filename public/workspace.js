@@ -2,8 +2,8 @@
 const $=s => document.querySelector(s);
 const demo=document.documentElement.dataset.mode === 'demo';
 const titles={
-  client:{home:'Vue générale',requests:'Mes demandes',offers:'Devis et échanges',calendar:'Créneaux',billing:'Facturation',disputes:'Litiges',profile:'Mon profil'},
-  provider:{home:'Vue générale',opportunities:'Opportunités',incoming:'Demandes reçues',offers:'Mes propositions',calendar:'Disponibilités',billing:'Facturation',disputes:'Litiges',profile:'Mon profil'}
+  client:{home:'Vue générale',requests:'Mes demandes',offers:'Devis et échanges',calendar:'Créneaux',history:'Historique',billing:'Facturation',disputes:'Litiges',profile:'Mon profil'},
+  provider:{home:'Vue générale',opportunities:'Opportunités',incoming:'Demandes reçues',offers:'Mes propositions',calendar:'Disponibilités',history:'Historique',billing:'Facturation',disputes:'Litiges',profile:'Mon profil'}
 };
 const paths={
   home:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -13,6 +13,7 @@ const paths={
   incoming:'M3 4h18v16H3z M3 13h5l2 3h4l2-3h5',
   profile:'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
   calendar:'M4 5h16v16H4z M8 2v6 M16 2v6 M4 10h16 M8 14h3 M14 14h3',
+  history:'M3 12a9 9 0 1 0 3-7 M3 3v6h6 M12 7v5l4 2',
   billing:'M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h8 M8 16h5',
   disputes:'M12 3l9 16H3z M12 9v4 M12 16v1'
 };
@@ -186,7 +187,7 @@ function render() {
   } else if (page==='offers') {
     root.append(sectionHead(role==='client'?'Propositions reçues':'Propositions envoyées'),
       grid(offers,offerCard,'Aucun devis pour le moment.'));
-  } else if (['calendar','billing','disputes'].includes(page)) {
+  } else if (['calendar','billing','disputes','history'].includes(page)) {
     import('./operations-ui.js').then(({renderOperations})=>renderOperations({page,role,root,api,member,dialog,refresh,demo}))
       .catch(e=>root.append(el('p',e.message,'ws-error')));
   } else if (page==='profile') {

@@ -135,3 +135,17 @@ input,select,textarea { border-radius:10px; }
   .hero-photo img { height:280px; object-position:65% 25%; }
   .hero-photo::after { height:285px; bottom:auto; background:linear-gradient(0deg,#192b22 0%,#192b2270 36%,transparent 75%); }
 }
+
+.discovery-actions,.map-cities { display:flex; flex-wrap:wrap; gap:.75rem; margin:1rem 0 }
+.discovery-actions [aria-pressed="true"] { outline:2px solid currentColor; outline-offset:2px }
+.discovery-map { border:1px solid #c9d6ce; border-radius:1rem; padding:1rem; margin:1rem 0 }
+.discovery-map svg { display:block; width:100%; max-width:480px; max-height:380px; margin:auto }
+.map-cities a { color:inherit; text-decoration:underline }
+.filters { flex-wrap:wrap }
+.filters > div { flex:1 1 125px; min-width:0 }
+@media (max-width: 700px) {
+  #provider-search,#discovery-search { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem }
+  #provider-search > div,#discovery-search > div { min-width:0 }
+  #provider-search input,#provider-search select,#discovery-search input,#discovery-search select { width:100%; min-width:0 }
+  .discovery-actions .button { min-height:44px }
+}

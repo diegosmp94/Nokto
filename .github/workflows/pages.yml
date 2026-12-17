@@ -16,6 +16,7 @@ on:
       - 'public/pricing.css'
       - 'public/prix.html'
       - 'public/prix.js'
+      - 'public/discovery-*.js'
       - 'public/quote-*.js'
       - 'public/index.html'
       - 'public/base-layout.css'

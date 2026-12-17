@@ -29,8 +29,10 @@ export function normalizeQuote(input,makeId) {
       const description=label(l.label,100);
       if (description.length<2) fail('Nommez chaque ligne.');
       const billingUnit=l.billingUnit ?? 'prestation';
-      if (!['prestation','heure'].includes(billingUnit)) fail('Unité de facturation invalide.');
-      return {id:makeId(),label:description,billingUnit,quantityMilli:integer(l.quantityMilli,1,1000000,'quantité'),
+      if (billingUnit !== 'prestation') fail('Seule la tarification à la prestation est autorisée.');
+      const quantityMilli=integer(l.quantityMilli,1000,1000000,'quantité');
+      if(quantityMilli%1000!==0) fail('Indiquez un nombre entier de prestations.');
+      return {id:makeId(),label:description,billingUnit,quantityMilli,
         unitCents:integer(l.unitCents,0,MAX_CENTS,'prix unitaire'),optional:l.optional===true};
     });
     if (lines.filter(l=>l.optional).length>8 || !lines.some(l=>!l.optional)) fail('Prévoyez une ligne incluse et au plus 8 options.');

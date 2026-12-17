@@ -84,6 +84,30 @@ export async function renderOperations({page,role,root,api,member,dialog,refresh
   }
   async function fill() {
     try {
+      if(page==='history') {
+        const panelHistory=panel('Historique des activités','Demandes, devis et documents associés à votre compte.');
+        const label=el('label','Type'),filter=el('select'),list=el('div');let offset=0;
+        for(const [v,t] of [['','Tout'],['demande','Demandes'],['devis','Devis'],['document','Documents']]) {
+          const o=el('option',t);o.value=v;filter.append(o);
+        }
+        label.append(filter);panelHistory.append(label,list);host.append(panelHistory);
+        async function update() {
+          const data=await api('/history?'+new URLSearchParams({kind:filter.value,offset:String(offset)}));
+          list.replaceChildren();
+          if(!data.items.length)list.append(el('p','Aucune activité pour ce filtre.','ws-muted'));
+          for(const item of data.items) {
+            const actions=[];
+            if(item.kind==='document' && !demo) {
+              const a=el('a','Télécharger le PDF','ws-outline');a.href='/api/billing/documents/'+item.id;actions.push(a);
+            }
+            list.append(row(item.title,item.kind+' · '+item.status+' · '+when(item.created_at),actions));
+          }
+          if(offset)list.append(button('Page précédente',()=>{offset=Math.max(0,offset-50);update();}));
+          if(data.next!==null)list.append(button('Page suivante',()=>{offset=data.next;update();}));
+        }
+        filter.addEventListener('change',()=>{offset=0;update().catch(e=>list.replaceChildren(el('p',e.message,'ws-error')));});
+        await update();
+      }
       if(page==='calendar') {
         const data=await api('/calendar'), p=panel('Réservations','Les horaires affichés sont ceux de Paris.');
         if(!data.bookings.length)p.append(el('p','Aucune réservation pour le moment.','ws-muted'));

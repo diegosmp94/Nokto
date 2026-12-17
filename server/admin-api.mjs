@@ -5,7 +5,7 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const validId = value => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
-export function createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle, performance,billing,calendar,disputes,delivery }) {
+export function createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle, performance,billing,calendar,disputes,delivery,discovery,categorySet }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS admin_members (
       member_id TEXT PRIMARY KEY REFERENCES members(id), granted_at TEXT NOT NULL
@@ -51,6 +51,7 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
     members: { sql:'SELECT id,name,email,city,kind,verified_at,suspended_at,created_at FROM members WHERE 1=1', search:"name || ' ' || email || ' ' || city", order:'created_at DESC', status:null },
     jobs: { sql:'SELECT id,title,category,city,status,created_at FROM jobs WHERE recipient_id IS NULL', search:"title || ' ' || category || ' ' || city", order:'created_at DESC', status:'status' },
     reports: { sql:'SELECT r.id,r.job_id,r.reason,r.created_at,r.resolved_at,j.title FROM reports r JOIN jobs j ON j.id=r.job_id WHERE 1=1', search:"r.reason || ' ' || j.title", order:'r.created_at DESC', status:null },
+    review_queue: { sql:"SELECT r.public_id AS id,r.rating,r.comment,r.hidden,r.created_at,m.name AS provider FROM reviews r JOIN members m ON m.id=r.provider_id WHERE EXISTS (SELECT 1 FROM support_tickets t WHERE t.reference=r.public_id AND t.category='signalement' AND t.status='open')", search:"r.comment || ' ' || m.name", order:'r.created_at DESC', status:null },
     reviews: { sql:'SELECT r.public_id AS id,r.rating,r.comment,r.hidden,r.created_at,m.name AS provider FROM reviews r JOIN members m ON m.id=r.provider_id WHERE 1=1', search:"r.comment || ' ' || m.name", order:'r.created_at DESC', status:null },
     tickets: { sql:'SELECT id,email,category,reference,body,status,created_at FROM support_tickets WHERE 1=1', search:"email || ' ' || body || ' ' || reference", order:'created_at DESC', status:'status' },
     payments: { sql:'SELECT p.id,p.job_id,p.amount,p.fee,p.status,j.title FROM payment_orders p JOIN jobs j ON j.id=p.job_id WHERE 1=1', search:"j.title || ' ' || p.status", order:'p.rowid DESC', status:'p.status' },
@@ -128,6 +129,7 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
       'restore-job': () => run("UPDATE jobs SET status='open' WHERE id=? AND status='hidden' AND recipient_id IS NULL", targetId),
       'hide-review': () => run('UPDATE reviews SET hidden=1 WHERE public_id=? AND hidden=0', targetId),
       'restore-review': () => run('UPDATE reviews SET hidden=0 WHERE public_id=? AND hidden=1', targetId),
+      'close-review-report': () => run("UPDATE support_tickets SET status='closed' WHERE reference=? AND category='signalement' AND status='open'",targetId),
       'close-ticket': () => run("UPDATE support_tickets SET status='closed' WHERE id=? AND status='open'", targetId),
       'resolve-report': () => run('UPDATE reports SET resolved_at=? WHERE id=? AND resolved_at IS NULL', now(), targetId),
       'suspend-member': () => {
@@ -192,6 +194,20 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
         run('INSERT INTO admin_audit VALUES (?,?,?,?,?,?)',randomUUID(),actor.id,'retry-notification',retryMail[1],reason,now());
         db.exec('COMMIT');
       } catch(e){db.exec('ROLLBACK');throw e;}
+      return {ok:true};
+    }
+    if (req.method==='GET' && path==='/api/admin/catalog') return discovery.catalog();
+    if (req.method==='GET' && path==='/api/admin/conversions') return discovery.conversions(Number(url.searchParams.get('days')));
+    if (req.method==='POST' && path==='/api/admin/catalog') {
+      const input=await readJson(req), reason=typeof input.reason==='string'?input.reason.trim().slice(0,500):'';
+      if(reason.length<5) throw fail(400,'Motif requis.');
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        discovery.catalogChange(input);
+        run('INSERT INTO admin_audit VALUES (?,?,?,?,?,?)',randomUUID(),actor.id,'catalog-'+input.operation,input.name.trim(),reason,now());
+        db.exec('COMMIT');
+      } catch(e) { db.exec('ROLLBACK');throw e; }
+      categorySet.clear(); for(const name of discovery.categories()) categorySet.add(name);
       return {ok:true};
     }
     if (req.method === 'GET' && path === '/api/admin/pricing') return pricingPerformance();

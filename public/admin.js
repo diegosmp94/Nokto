@@ -11,6 +11,9 @@ const sections = {
   members:{ label:'Membres', group:'Pilotage', icon:'users', description:'Consultez les comptes et gérez les accès.' },
   jobs:{ label:'Demandes', group:'Activité', icon:'briefcase', description:'Suivez et modérez les demandes publiques.', filters:['open','assigned','completed','cancelled','hidden'] },
   reports:{ label:'Signalements', group:'Activité', icon:'flag', description:'Examinez les signalements transmis par les membres.' },
+  catalog:{ label:'Métiers', group:'Gestion', icon:'briefcase', description:'Gérez les métiers proposés dans l’annuaire.' },
+  conversions:{ label:'Conversions', group:'Pilotage', icon:'history', description:'Suivez les étapes observées de la place de marché.' },
+  review_queue:{ label:'Avis signalés', group:'Activité', icon:'flag', description:'Examinez les avis signalés par les prestataires.' },
   reviews:{ label:'Avis', group:'Activité', icon:'star', description:'Consultez et modérez les avis publiés.' },
   tickets:{ label:'Assistance', group:'Gestion', icon:'chat', description:'Traitez les demandes d’aide et de confidentialité.', filters:['open','closed'] },
   payments:{ label:'Paiements', group:'Gestion', icon:'card', description:'Consultez les montants et les commissions enregistrés.' },
@@ -35,7 +38,8 @@ const descriptions = {
   'suspend-member':'Suspendre le compte', 'restore-member':'Réactiver le compte',
   'hide-job':'Masquer la demande', 'restore-job':'Restaurer la demande',
   'hide-review':'Masquer l’avis', 'restore-review':'Restaurer l’avis',
-  'close-ticket':'Clôturer le ticket', 'resolve-report':'Résoudre le signalement',
+  'close-review-report':'Clôturer le signalement', 'close-ticket':'Clôturer le ticket', 'resolve-report':'Résoudre le signalement',
+  'catalog-add':'Ajouter un métier', 'catalog-enable':'Activer le métier', 'catalog-disable':'Désactiver le métier',
   'retry-notification':'Relancer l’envoi', 'reject-dispute':'Refuser le remboursement', 'refund-dispute':'Autoriser le remboursement'
 };
 function el(tag, text = '', cls = '') {
@@ -292,6 +296,39 @@ function disputeDecision(d) {
   $('#reason').value='';$('#action-error').textContent='';
   pendingAction={disputeId:d.id,select,amount,fields};$('#action-dialog').showModal();
 }
+function renderConversions(data) {
+  const toolbar=el('div','','performance-toolbar'), label=el('label','Période'), select=el('select');
+  for(const n of [7,30,90]){const o=el('option',n+' jours');o.value=String(n);select.append(o);}
+  select.value=String(marketDays);select.addEventListener('change',()=>{marketDays=Number(select.value);load();});
+  label.append(select);toolbar.append(label);
+  const panel=el('section','','panel');panel.append(el('h2','Étapes observées'),
+    el('p','Les recherches et vues sont des événements anonymes. Une personne peut en produire plusieurs.'));
+  for(const [name,n] of [['Recherches',data.counts.search || 0],['Profils consultés',data.counts.profile_view || 0],
+    ['Ajouts aux favoris',data.counts.favorite_add || 0],['Demandes créées',data.jobs.created],
+    ['Demandes attribuées',data.jobs.assigned],['Demandes terminées',data.jobs.completed]]) {
+    const row=el('div','','finance-line');row.append(el('span',name),el('strong',n));panel.append(row);
+  }
+  const rate=n=>data.jobs.created?Math.round(n*100/data.jobs.created)+' %':'—';
+  panel.append(el('p','Demandes attribuées · '+rate(data.jobs.assigned)+' / terminées · '+rate(data.jobs.completed),'fine'));
+  panel.append(el('p','Les statuts des demandes concernent celles créées pendant la période.','fine'));
+  $('#page-content').replaceChildren(toolbar,panel);
+}
+function renderCatalog(items) {
+  const panel=el('section','','list-panel'), form=el('form','','list-toolbar'), input=el('input');
+  input.required=true;input.minLength=2;input.maxLength=80;input.placeholder='Nom du métier';input.setAttribute('aria-label','Nom du métier');
+  const submit=el('button','Ajouter','primary');submit.type='submit';form.append(input,submit);
+  form.addEventListener('submit',e=>{e.preventDefault();catalogAction('add',input.value.trim());});
+  panel.append(el('h2','Catalogue des métiers'),form);
+  panel.append(table(['Métier','Statut','Action'],items.map(i=>[i.name,i.active?'Actif':'Inactif',
+    button(i.active?'Désactiver':'Activer',()=>catalogAction(i.active?'disable':'enable',i.name))])));
+  $('#page-content').replaceChildren(panel);
+}
+function catalogAction(operation,name) {
+  $('#action-title').textContent=descriptions['catalog-'+operation];
+  $('#action-description').textContent=name+' · Modification enregistrée dans le journal.';
+  pendingAction={catalog:{operation,name}};
+  $('#reason').value='';$('#action-error').textContent='';$('#action-dialog').showModal();
+}
 function renderPricing(data) {
   const root=$('#page-content'), intro=el('section','','panel');
   intro.append(el('h2','Prix observés · 90 jours'),el('p','Les catégories apparaissent à partir de cinq prestataires distincts. Les montants sont des totaux en euros.'));
@@ -323,7 +360,8 @@ function rowActions(kind,item) {
   }
   if (kind === 'members') list.push(item.suspended_at ? 'restore-member' : 'suspend-member');
   if (kind === 'jobs' && ['open','hidden'].includes(item.status)) list.push(item.status === 'hidden' ? 'restore-job' : 'hide-job');
-  if (kind === 'reviews') list.push(item.hidden ? 'restore-review' : 'hide-review');
+  if (kind === 'reviews' || kind === 'review_queue') list.push(item.hidden ? 'restore-review' : 'hide-review');
+  if (kind === 'review_queue') list.push('close-review-report');
   if (kind === 'tickets' && item.status === 'open') list.push('close-ticket');
   if (kind === 'reports' && !item.resolved_at) list.push('resolve-report');
   return list;
@@ -331,7 +369,7 @@ function rowActions(kind,item) {
 function rowsFor(kind,items) {
   const headings = {
     providers:['Prestataire','Métier','Statut'], members:['Membre','Type','Statut'], jobs:['Demande','Ville','Statut'],
-    reports:['Demande','Motif','Statut'], reviews:['Prestataire','Avis','Statut'], tickets:['Contact','Motif','Statut'],
+    reports:['Demande','Motif','Statut'], review_queue:['Prestataire','Avis','Statut'], reviews:['Prestataire','Avis','Statut'], tickets:['Contact','Motif','Statut'],
     payments:['Prestation','Montant','Commission','Statut'], audit:['Action','Auteur','Motif','Date']
   };
   if (kind !== 'audit') headings[kind].push('Actions');
@@ -341,7 +379,7 @@ function rowsFor(kind,items) {
     if (kind === 'members') row=[itemTitle(i.name,i.email),pill(i.kind),pill(i.suspended_at ? 'suspended' : 'active')];
     if (kind === 'jobs') row=[itemTitle(i.title,i.category),i.city,pill(i.status)];
     if (kind === 'reports') row=[itemTitle(i.title,date(i.created_at)),i.reason,pill(i.resolved_at ? 'closed' : 'pending')];
-    if (kind === 'reviews') row=[itemTitle(i.provider,date(i.created_at)),'★ ' + i.rating + '/5 · ' + (i.comment || 'Sans commentaire'),pill(i.hidden ? 'hidden' : 'approved')];
+    if (kind === 'reviews' || kind === 'review_queue') row=[itemTitle(i.provider,date(i.created_at)),'★ ' + i.rating + '/5 · ' + (i.comment || 'Sans commentaire'),pill(i.hidden ? 'hidden' : 'approved')];
     if (kind === 'tickets') row=[itemTitle(i.email,i.category),i.body,pill(i.status)];
     if (kind === 'payments') row=[i.title,money(i.amount),money(i.fee),pill(i.status)];
     if (kind === 'audit') row=[descriptions[i.action] || i.action,i.actor || 'Serveur',i.reason,date(i.created_at)];
@@ -379,7 +417,9 @@ $('#action-form').addEventListener('submit',async e => {
   e.preventDefault(); if (!pendingAction) return;
   const submit=e.submitter; if (submit) submit.disabled=true;
   try {
-    if(pendingAction.disputeId) {
+    if(pendingAction.catalog) {
+      await api('catalog','POST',{...pendingAction.catalog,reason:$('#reason').value});
+    } else if(pendingAction.disputeId) {
       const {disputeId,select,amount}=pendingAction;
       await api('disputes/'+disputeId+'/decision','POST',{decision:select.value,amount:Math.round(Number(amount.value)*100),reason:$('#reason').value});
     } else if(pendingAction.action==='retry-notification') {
@@ -413,10 +453,11 @@ async function load() {
   const token=++request; $('#page-content').replaceChildren(el('p','Chargement…','empty'));
   try {
     const data=await api(section === 'overview' ? 'overview' : section === 'pricing' ? 'pricing' : section === 'performance' ? 'performance?minutes=' + performanceMinutes :
-      section === 'market' ? 'market?days='+marketDays : section === 'disputes' ? 'disputes?offset='+offset :
+      section === 'catalog' ? 'catalog' : section === 'conversions' ? 'conversions?days='+marketDays : section === 'market' ? 'market?days='+marketDays : section === 'disputes' ? 'disputes?offset='+offset :
       'list?' + new URLSearchParams({ section,q:search,status:filter,offset:String(offset) }));
     if (token !== request) return;
     if (section === 'overview') renderOverview(data); else if (section === 'performance') renderPerformance(data);
+    else if(section==='catalog')renderCatalog(data); else if(section==='conversions')renderConversions(data);
     else if(section==='market')renderMarket(data); else if(section==='disputes')renderDisputes(data);
     else if (section === 'pricing') renderPricing(data); else renderList(data);
   } catch (e) {

@@ -51,7 +51,7 @@
           <form id="hero-search" class="hero-search">
             <div><label for="hero-category">Quel métier ?</label><select id="hero-category"><option value="">Tous les métiers</option></select></div>
             <div><label for="hero-city">Dans quelle ville ?</label><input id="hero-city" placeholder="Ex. Paris" maxlength="80" autocomplete="address-level2"></div>
-            <button class="button" type="submit">Rechercher</button>
+          <button class="button" type="submit">Rechercher</button>
           </form>
           <div class="actions">
             <button class="button secondary" id="hero-post">Publier côté professionnel</button>
@@ -74,9 +74,15 @@
         <form id="provider-search" class="filters">
           <div><label for="provider-category">Métier</label><select id="provider-category"><option value="">Tous les métiers</option></select></div>
           <div><label for="provider-city">Ville</label><input id="provider-city" placeholder="Ex. Créteil" maxlength="80" autocomplete="address-level2"></div>
+            <div><label for="provider-query">Mot-clé</label><input id="provider-query" placeholder="Ex. fuite, cuisine" maxlength="100"></div>
+          <div><label for="provider-rating">Note minimale</label><select id="provider-rating"><option value="0">Toutes</option><option value="3">3/5</option><option value="4">4/5</option><option value="4.5">4,5/5</option></select></div>
+          <div><label for="provider-sort">Trier par</label><select id="provider-sort"><option value="relevance">Pertinence</option><option value="rating">Meilleure note</option><option value="reviews">Nombre d’avis</option><option value="name">Nom</option></select></div>
           <button class="button" type="submit">Rechercher</button>
           <button id="clear-provider-search" class="button secondary" type="button">Effacer</button>
         </form>
+        <div class="discovery-actions"><button id="show-map" class="button secondary" type="button" aria-expanded="false">Afficher la carte</button>
+          <button id="show-favorites" class="button secondary" type="button" aria-pressed="false">Mes favoris</button></div>
+        <section id="provider-map" class="discovery-map" hidden aria-label="Carte des villes"></section>
         <p id="provider-status" role="status" aria-live="polite"></p>
         <div id="provider-list" class="job-grid"></div>
         <button id="more-providers" class="button secondary more" type="button" hidden>Afficher plus de profils</button>

@@ -7,6 +7,8 @@ import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { createMailer } from './mail.mjs';
 import { createPayments } from './payments.mjs';
+import { relevanceScore } from '../public/discovery-core.js';
+import { createDiscovery } from './discovery.mjs';
 import { createAdminApi } from './admin-api.mjs';
 import { createPerformance } from './performance.mjs';
 import { createBilling } from './billing.mjs';
@@ -22,7 +24,6 @@ export const categories = [
   'Ménage', 'Jardinage', 'Déménagement', 'Informatique', 'Climatisation et chauffage',
   'Carrelage', 'Montage de meubles', 'Installation de cuisine', 'Services à la personne', 'Autres services'
 ];
-const categorySet = new Set(categories);
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
@@ -72,7 +73,7 @@ async function readJson(req,limit=16384) {
     return value;
   } catch { throw fail(400, 'Format invalide.'); }
 }
-function profileFields(input) {
+function profileFields(input, categorySet) {
   const name = text(input.name, 60), city = text(input.city, 80);
   const kind = input.kind === 'professionnel' ? 'professionnel' : 'particulier';
   const businessName = text(input.businessName, 120), businessAddress = text(input.businessAddress, 200);
@@ -177,6 +178,11 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
   const root = resolve(publicDir);
   const termsHash = business ? digest([business.terms, business.professionalTerms, business.platformRole].join('\\n')) : '';
   const eligible = "(m.suspended_at IS NULL AND (m.kind='professionnel' AND (?=0 OR m.professional_status='approved') OR m.kind='particulier' AND ?=1))";
+  const discovery=createDiscovery({db,initialCategories:categories});
+  db.function('discovery_score',{deterministic:true},relevanceScore);
+  db.function('matches_discovery',{deterministic:true},(value,q)=>Number(discovery.matches(value,q)));
+  const activeCategories=()=>discovery.categories();
+  const categorySet=new Set(activeCategories());
   const delivery=createNotificationDelivery({db,sendMail,origin,enabled:notificationWorker});
   function notify(memberId, body) {
     const notificationId=id();
@@ -191,7 +197,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
   disputes=createDisputes({db,notify,payments,billing});
   const performance = createPerformance();
   const admin = createAdminApi({ db, member, requireMember, readJson, checkPassword, production, notify, throttle,
-    performance,billing,calendar,disputes,delivery });
+    performance,billing,calendar,disputes,delivery,discovery,categorySet });
   const limits = new Map();
   function throttle(req, key, max) {
     const t = Date.now(), bucketKey = (req.socket.remoteAddress || 'unknown') + ':' + key;
@@ -255,7 +261,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
       if (req.method === 'GET' && path === '/healthz') return send(200, { ok:true });
       if (req.method === 'POST' && path === '/api/payments/webhook') return send(200, await payments.webhook(req));
       if (path.startsWith('/api/')) {
-        if (req.method === 'POST' || req.method === 'PATCH') {
+        if (['POST','PATCH','DELETE'].includes(req.method)) {
           if (req.headers.origin !== (origin || 'http://' + req.headers.host)) throw fail(403, 'Origine refusée.');
           throttle(req, 'mutation', 120);
           if (['/api/login','/api/register','/api/forgot','/api/verify','/api/reset','/api/resend-verification'].includes(path)) throttle(req, 'auth', 20);
@@ -267,7 +273,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           return send(200,{ok:true});
         }
         if (req.method === 'GET' && path === '/api/legal') return send(200, { configured: Boolean(business), ...(business || {}) });
-        if (req.method === 'GET' && path === '/api/categories') return send(200, categories);
+        if (req.method === 'GET' && path === '/api/categories') return send(200, activeCategories());
         if (req.method === 'GET' && path === '/api/settings') return send(200, { allowIndividuals, requireApproval, paymentsEnabled:payments.enabled, commissionPercent:10 });
         if (req.method === 'POST' && path === '/api/support') {
           throttle(req, 'support', 10);
@@ -280,21 +286,51 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           run('INSERT INTO support_tickets VALUES (?,?,?,?,?,?,?)', ticket, email, category, reference, body, 'open', now());
           return send(201, { id:ticket });
         }
+        if (req.method === 'POST' && path === '/api/discovery/event') {
+          throttle(req,'discovery',120);
+          const input=await readJson(req);
+          if (!['search','profile_view'].includes(input.event)) throw fail(400,'Événement invalide.');
+          discovery.count(input.event); return send(200,{ok:true});
+        }
+        const favoriteMatch=path.match(/^\/api\/favorites\/([a-f0-9-]+)$/);
+        if (favoriteMatch && ['POST','DELETE'].includes(req.method)) {
+          const m=requireMember(req);
+          const p=one("SELECT m.id FROM members m WHERE m.id=? AND m.id!=? AND m.verified_at IS NOT NULL AND m.trades!='[]' AND "+eligible,
+            favoriteMatch[1],m.id,Number(requireApproval),Number(allowIndividuals));
+          if (!p) throw fail(404,'Profil indisponible.');
+          if(req.method==='POST') {
+            if(run('INSERT OR IGNORE INTO provider_favorites VALUES (?,?,?)',m.id,p.id,now()).changes) discovery.count('favorite_add');
+          } else run('DELETE FROM provider_favorites WHERE member_id=? AND provider_id=?',m.id,p.id);
+          return send(200,{ok:true});
+        }
+        if (req.method==='GET' && path==='/api/favorites') {
+          const m=requireMember(req);
+          return send(200,query('SELECT provider_id FROM provider_favorites WHERE member_id=? ORDER BY created_at DESC',m.id).map(x=>x.provider_id));
+        }
         if (req.method === 'GET' && path === '/api/providers') {
           const category = text(url.searchParams.get('category'), 80);
           const city = searchText(text(url.searchParams.get('city'), 80));
+          const q=text(url.searchParams.get('q'),100), sort=url.searchParams.get('sort') || 'relevance';
+          const minRating=Number(url.searchParams.get('rating') || 0);
           if (category && !categorySet.has(category)) throw fail(400, 'Métier inconnu.');
+          if (!['relevance','rating','reviews','name'].includes(sort) || ![0,3,4,4.5].includes(minRating)) throw fail(400,'Filtres invalides.');
+          const favorites=url.searchParams.get('favorites')==='1' ? requireMember(req).id : '';
           const rawOffset = Number(url.searchParams.get('offset') || 0);
           const offset = Number.isSafeInteger(rawOffset) ? Math.max(0, Math.min(rawOffset, 1000000)) : 0;
           const limit = 24;
           const where = `m.verified_at IS NOT NULL AND m.trades!='[]' AND ` + eligible + ` AND (?='' OR EXISTS (SELECT 1 FROM json_each(m.trades) WHERE value=?))
-            AND (?='' OR instr(search_text(m.city),?)>0)`;
-          const args = [Number(requireApproval), Number(allowIndividuals), category, category, city, city];
+            AND (?='' OR instr(search_text(m.city),?)>0)
+            AND (?='' OR matches_discovery(m.name || ' ' || m.city || ' ' || (SELECT group_concat(value,' ') FROM json_each(m.trades)),?))
+            AND (?='' OR EXISTS(SELECT 1 FROM provider_favorites f WHERE f.member_id=? AND f.provider_id=m.id))
+            AND (?=0 OR (SELECT avg(rating) FROM reviews WHERE provider_id=m.id AND hidden=0)>=?)`;
+          const args = [Number(requireApproval), Number(allowIndividuals), category, category, city, city,q,q,favorites,favorites,minRating,minRating];
           const total = one('SELECT COUNT(*) AS count FROM members m WHERE ' + where, ...args).count;
+          const orders={relevance:"discovery_score(m.name || ' ' || m.city || ' ' || m.trades,?) DESC, CASE WHEN search_text(m.city)=? THEN 0 ELSE 1 END, reviews DESC, m.name, m.id",
+            rating:'rating DESC,reviews DESC,m.name,m.id',reviews:'reviews DESC,rating DESC,m.name,m.id',name:'m.name,m.id'};
           const providers = query(`SELECT m.id,m.name,m.city,m.trades,m.kind,m.business_name,m.business_address,m.siret,m.professional_status,COUNT(r.job_id) AS reviews,AVG(r.rating) AS rating
             FROM members m LEFT JOIN reviews r ON r.provider_id=m.id AND r.hidden=0 WHERE ` + where +
-            ' GROUP BY m.id ORDER BY CASE WHEN search_text(m.city)=? THEN 0 ELSE 1 END, reviews DESC, m.name, m.id LIMIT ? OFFSET ?',
-            ...args, city, limit, offset);
+            ' GROUP BY m.id ORDER BY '+orders[sort]+' LIMIT ? OFFSET ?',
+            ...args, ...(sort==='relevance'?[q,city]:[]), limit, offset);
           return send(200, { items:providers.map(p => ({ ...p, trades:JSON.parse(p.trades) })), total, offset, limit });
         }
         const providerMatch = path.match(/^\/api\/providers\/([a-f0-9-]+)$/);
@@ -367,6 +403,23 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           if (req.method==='GET') return send(200,{dispute:disputes.view(m.id,disputeMatch[1])});
           return send(201,disputes.open(m.id,disputeMatch[1],await readJson(req)));
         }
+        if (req.method==='GET' && path==='/api/history') {
+          const m=requireMember(req), kind=url.searchParams.get('kind') || '';
+          if(!['','demande','devis','document'].includes(kind)) throw fail(400,'Filtre invalide.');
+          const raw=Number(url.searchParams.get('offset') || 0);
+          const offset=Number.isSafeInteger(raw)?Math.max(0,Math.min(raw,1000000)):0;
+          const rows=query(`WITH entries AS (
+            SELECT 'demande' AS kind,j.id,j.title,j.status,j.created_at FROM jobs j WHERE j.owner_id=? OR j.recipient_id=?
+            UNION ALL
+            SELECT 'devis',o.id,j.title,j.status,o.created_at FROM offers o JOIN jobs j ON j.id=o.job_id WHERE o.member_id=? OR j.owner_id=?
+            UNION ALL
+            SELECT 'document',d.id,j.title,d.kind,d.created_at FROM billing_documents d JOIN jobs j ON j.id=d.job_id WHERE d.issuer_id=? OR d.client_id=?
+            UNION ALL
+            SELECT 'document',d.id,j.title,d.kind,d.created_at FROM platform_billing_documents d JOIN jobs j ON j.id=d.job_id WHERE d.recipient_id=?
+          ) SELECT * FROM entries WHERE (?='' OR kind=?) ORDER BY created_at DESC,kind,id LIMIT 51 OFFSET ?`,
+            m.id,m.id,m.id,m.id,m.id,m.id,m.id,kind,kind,offset);
+          return send(200,{items:rows.slice(0,50),next:rows.length>50?offset+50:null});
+        }
         if (req.method==='GET' && path==='/api/operations') {
           const m=requireMember(req);
           return send(200,{items:query(`SELECT j.id,j.title,j.status,p.status AS payment_status,
@@ -386,7 +439,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
         }
         if (req.method === 'POST' && path === '/api/register') {
           const input = await readJson(req);
-          const p = profileFields(input), email = text(input.email, 254).toLowerCase(), password = input.password;
+          const p = profileFields(input,categorySet), email = text(input.email, 254).toLowerCase(), password = input.password;
           if (business && input.termsAccepted !== true) throw fail(400, 'Acceptez les conditions d’utilisation.');
           if (!allowIndividuals && p.kind === 'particulier' && p.trades.length) throw fail(400, 'Les prestations sont réservées aux professionnels.');
           if (!validEmail(email) || typeof password !== 'string' || password.length < 12 || password.length > 128) throw fail(400, 'Adresse e-mail ou mot de passe invalide. Minimum 12 caractères.');
@@ -472,7 +525,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
           return send(200, { ok: true });
         }
         if (req.method === 'PATCH' && path === '/api/profile') {
-          const m = requireMember(req), p = profileFields(await readJson(req));
+          const m = requireMember(req), p = profileFields(await readJson(req),categorySet);
           if (!allowIndividuals && p.kind === 'particulier' && p.trades.length) throw fail(400, 'Les prestations sont réservées aux professionnels.');
           const changed = m.siret !== p.siret || m.business_name !== p.businessName || m.business_address !== p.businessAddress || m.kind !== p.kind;
           run('UPDATE members SET name=?,city=?,trades=?,kind=?,business_name=?,business_address=?,siret=?,professional_status=? WHERE id=?',
