@@ -100,7 +100,7 @@ export function createPayments({ db, origin, notify, onPayment=()=>{}, onRefundE
       randomUUID(), job.id, member.id, offer.member_id, account.stripe_account, amount, fee, 'pending');
     let order = one('SELECT * FROM payment_orders WHERE job_id=?', job.id);
     if (order.status === 'paid') throw error(409, 'Ce devis est déjà payé.');
-    if (order.status !== 'pending') throw error(409, 'Ce paiement nécessite une vérification par NOKTO.');
+    if (order.status !== 'pending') throw error(409, 'Ce paiement nécessite une vérification par Mon intervenant.');
     if (order.session_id) {
       const existing = await stripe('checkout/sessions/' + encodeURIComponent(order.session_id));
       if (existing.status === 'open' && existing.url) return { url:stripeUrl(existing.url) };
@@ -111,7 +111,7 @@ export function createPayments({ db, origin, notify, onPayment=()=>{}, onRefundE
     const session = await stripe('checkout/sessions', {
       mode:'payment', client_reference_id:order.id,
       'line_items[0][price_data][currency]':'eur', 'line_items[0][price_data][unit_amount]':String(order.amount),
-      'line_items[0][price_data][product_data][name]':'NOKTO · ' + job.title,
+      'line_items[0][price_data][product_data][name]':'Mon intervenant · ' + job.title,
       'line_items[0][quantity]':'1', 'payment_intent_data[application_fee_amount]':String(order.fee),
       'payment_intent_data[transfer_data][destination]':order.stripe_account,
       'payment_intent_data[metadata][nokto_order]':order.id,
@@ -159,14 +159,14 @@ export function createPayments({ db, origin, notify, onPayment=()=>{}, onRefundE
         if (order.status === 'pending') {
           run("UPDATE payment_orders SET status='paid',payment_intent=?,paid_at=? WHERE id=?", object.payment_intent, new Date().toISOString(), order.id);
           onPayment(order.job_id);
-          notify(order.owner_id, 'Votre paiement NOKTO est confirmé.');
+          notify(order.owner_id, 'Votre paiement sur Mon intervenant est confirmé.');
           notify(order.provider_id, 'Le devis choisi a été payé.');
         }
       } else if (event.type==='checkout.session.async_payment_failed' && object?.id) {
         const order=one("SELECT * FROM payment_orders WHERE session_id=? AND status='pending'",object.id);
         if (order) {
           run('UPDATE payment_orders SET session_id=NULL,generation=generation+1 WHERE id=?',order.id);
-          notify(order.owner_id,'Le paiement n’a pas abouti. Vous pouvez réessayer depuis NOKTO.');
+          notify(order.owner_id,'Le paiement n’a pas abouti. Vous pouvez réessayer depuis Mon intervenant.');
         }
       } else if (['refund.created','refund.updated','refund.failed'].includes(event.type)) {
         onRefundEvent(object);
@@ -178,7 +178,7 @@ export function createPayments({ db, origin, notify, onPayment=()=>{}, onRefundE
           const member = one('SELECT email FROM members WHERE id=?', order.owner_id);
           run('INSERT INTO support_tickets VALUES (?,?,?,?,?,?,?)', randomUUID(), member.email, 'signalement',
             order.id, 'Paiement à examiner dans Stripe : ' + event.type, 'open', new Date().toISOString());
-          notify(order.owner_id, 'Ce paiement nécessite une vérification par NOKTO.');
+          notify(order.owner_id, 'Ce paiement nécessite une vérification par Mon intervenant.');
         }
       }
       run('INSERT INTO payment_events VALUES (?,?)', event.id, new Date().toISOString());

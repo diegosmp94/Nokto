@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 const path = process.env.REQUEST_DB || resolve('data/nokto.sqlite');
 if (!existsSync(path)) {
-  console.error('Base NOKTO introuvable.');
+  console.error('Base Mon intervenant introuvable.');
   process.exit(1);
 }
 const [command = 'reports', jobId] = process.argv.slice(2);

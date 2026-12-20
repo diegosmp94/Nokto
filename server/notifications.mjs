@@ -31,9 +31,9 @@ export function createNotificationDelivery({db,sendMail,origin='',enabled=true,i
           run('UPDATE notification_outbox SET failed=1,lease_until=0 WHERE id=?',row.id); continue;
         }
         try {
-          await sendMail({to:row.email,subject:'Notification NOKTO',body:row.body+
+          await sendMail({to:row.email,subject:'Notification · Mon intervenant',body:row.body+
             (origin?'\n\nRetrouvez votre espace sécurisé : '+origin+'/espace.html':'')+
-            '\n\nCe message concerne votre activité sur NOKTO.',idempotencyKey:'nokto-notification-'+row.id});
+            '\n\nCe message concerne votre activité sur Mon intervenant.',idempotencyKey:'nokto-notification-'+row.id});
           run('UPDATE notification_outbox SET delivered_at=?,lease_until=0 WHERE id=?',new Date().toISOString(),row.id);
         } catch {
           const attempts=row.attempts+1, delay=Math.min(3600000,15000*2**Math.min(attempts,8));

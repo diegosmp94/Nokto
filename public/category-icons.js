@@ -1,5 +1,5 @@
 'use strict';
-window.NOKTO_ICONS = {
+window.MON_INTERVENANT_ICONS = {
   'Plomberie': 'M4 13h8v-3a4 4 0 0 1 4-4h3v4h-3v7H4z M17 18c-2 3-2 4 0 5 2-1 2-2 0-5z',
   'Électricité': 'M13 2 5 14h6l-1 8 9-13h-6z',
   'Menuiserie': 'M3 19 18 4l3 3L6 22z M7 15l3 3 M11 11l3 3 M15 7l3 3',
@@ -17,7 +17,7 @@ window.NOKTO_ICONS = {
   'Services à la personne': 'M12 21 3 12c-4-7 4-11 9-5 5-6 13-2 9 5z',
   'Autres services': 'M4 12h1 M11 12h2 M19 12h1'
 };
-window.NOKTO_CATEGORY_DETAILS = {
+window.MON_INTERVENANT_CATEGORY_DETAILS = {
   "Plomberie": "Fuites, sanitaires, robinets",
   "Électricité": "Prises, éclairage, tableaux",
   "Menuiserie": "Portes, bois, agencement",

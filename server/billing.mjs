@@ -23,7 +23,7 @@ export function validateBillingProfile(input, member) {
 
 export function platformBillingProfile(business,input) {
   if (!input) return null;
-  if (!business || !/^\d{9}$/.test(business.siren || '')) throw new Error('Identité NOKTO requise pour la facturation.');
+  if (!business || !/^\d{9}$/.test(business.siren || '')) throw new Error('Identité de l’exploitant requise pour la facturation.');
   const p=validateBillingProfile({...input,legalForm:business.legalForm},{kind:'professionnel',business_name:business.legalName,
     business_address:business.registeredOffice,siret:business.siren+'00000'});
   if (input.commissionTaxTreatment!=='included' || !Number.isSafeInteger(input.commissionVatBps) || input.commissionVatBps<0 || input.commissionVatBps>10000 || (p.vatMode==='exempt' && input.commissionVatBps!==0) || (p.vatMode==='vat' && input.commissionVatBps===0)) throw new Error('Confirmez le traitement fiscal de la commission TTC.');
@@ -95,7 +95,7 @@ export function createBilling({db,platformBilling=null}) {
   function prepare(job,provider,client,selection,option) {
     const p=profile(provider.id);
     if (provider.kind==='professionnel') {
-      if (!p?.mandateAt) throw fail(409,'Le prestataire doit compléter sa facturation et autoriser NOKTO à émettre ses factures.');
+      if (!p?.mandateAt) throw fail(409,'Le prestataire doit compléter sa facturation et autoriser Mon intervenant à émettre ses factures.');
       validateBillingProfile(p,provider);
       if ((p.vatMode==='vat' && !(option.taxBps>0)) || (p.vatMode==='exempt' && option.taxBps!==0))
         throw fail(409,'Le taux de TVA du devis ne correspond pas au profil de facturation du prestataire.');
@@ -158,7 +158,7 @@ export function createBilling({db,platformBilling=null}) {
     const rate=s.platform.vatMode==='vat'?s.platform.commissionVatBps:0;
     const base=Math.round(gross*10000/(10000+rate));
     const data={kind,number,issuedAt:at,serviceAt:at,title:'Commission de mise en relation · '+s.title,
-      category:'Service NOKTO',provider:s.platform,client:s.provider,taxBps:rate,originalNumber:original?.number || '',
+      category:'Service de mise en relation',provider:s.platform,client:s.provider,taxBps:rate,originalNumber:original?.number || '',
       refundReference:reference,refundAmount:gross,selection:{lines:[{label:'Commission de mise en relation',
         quantityMilli:1000,unitCents:base,total:base,billingUnit:'prestation'}],subtotal:base,discount:0,tax:gross-base,total:gross}};
     run('INSERT INTO platform_billing_documents (id,job_id,recipient_id,kind,number,reference,data,created_at,pdf) VALUES (?,?,?,?,?,?,?,?,?)',
@@ -217,7 +217,7 @@ export function invoicePdf(d) {
   if (d.provider.exemption && d.kind!=='receipt') lines.push(d.provider.exemption);
   if (d.kind!=='receipt') lines.push('Échéance : règlement reçu','Escompte : '+d.provider.discountTerms,
     'Pénalités de retard : '+d.provider.lateTerms,'Indemnité forfaitaire de recouvrement entre professionnels : 40 €.',
-    d.kind.startsWith('commission')?'Facturation de la commission NOKTO.':'Émis par NOKTO au nom et pour le compte du prestataire.');
+    d.kind.startsWith('commission')?'Facturation de la commission de Mon intervenant.':'Émis par Mon intervenant au nom et pour le compte du prestataire.');
   else lines.push('Ce reçu confirme le paiement. Il ne constitue pas une facture professionnelle.');
   const normalized=s=>String(s || '').replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim();
   const wrap=s=>{ const words=normalized(s).split(' '), out=[];let line='';
@@ -234,7 +234,7 @@ export function invoicePdf(d) {
   for (let i=0;i<pages.length;i++) {
     const pageId=objects.length, streamId=pageId+1;pageIds.push(pageId);
     const stream='BT /F1 11 Tf 48 790 Td 14 TL '+pages[i].map((s,j)=>(j?'T* ':'')+'<'+hex(s)+'> Tj').join('\n')+
-      '\nET\nBT /F1 9 Tf 48 35 Td <'+hex('NOKTO · '+(i+1)+' / '+pages.length)+'> Tj ET';
+      '\nET\nBT /F1 9 Tf 48 35 Td <'+hex('Mon intervenant · '+(i+1)+' / '+pages.length)+'> Tj ET';
     objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents '+streamId+' 0 R >>',
       '<< /Length '+Buffer.byteLength(stream,'latin1')+' >>\nstream\n'+stream+'\nendstream');
   }

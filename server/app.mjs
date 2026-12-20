@@ -239,7 +239,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
       digest(token), m.id, purpose, Date.now() + lifetime);
     const link = base + '/compte.html#' + purpose + '=' + token;
     try {
-      await sendMail({ to:m.email, subject:purpose === 'verify' ? 'Vérifiez votre adresse NOKTO' : 'Réinitialisez votre mot de passe NOKTO',
+      await sendMail({ to:m.email, subject:purpose === 'verify' ? 'Vérifiez votre adresse e-mail · Mon intervenant' : 'Réinitialisez votre mot de passe · Mon intervenant',
         body:(purpose === 'verify' ? 'Confirmez votre adresse e-mail' : 'Choisissez un nouveau mot de passe') + ' en ouvrant ce lien :\n' + link + '\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.' });
       return true;
     } catch { return false; }
@@ -540,7 +540,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
         if (req.method === 'POST' && path === '/api/payment-account') {
           const m = requireMember(req);
           await readJson(req);
-          if (requireApproval && m.kind === 'professionnel' && m.professional_status !== 'approved') throw fail(403, 'Votre profil professionnel doit être validé par NOKTO.');
+          if (requireApproval && m.kind === 'professionnel' && m.professional_status !== 'approved') throw fail(403, 'Votre profil professionnel doit être validé par Mon intervenant.');
           if (!allowIndividuals && m.kind !== 'professionnel') throw fail(403, 'Profil professionnel requis.');
           return send(200, await payments.onboarding(m, origin || 'http://' + req.headers.host));
         }

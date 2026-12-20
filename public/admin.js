@@ -60,7 +60,7 @@ function pill(value) {
 const date = value => value ? new Intl.DateTimeFormat('fr-FR',{ dateStyle:'medium', timeStyle:'short' }).format(new Date(value)) : '—';
 const money = cents => new Intl.NumberFormat('fr-FR',{ style:'currency',currency:'EUR' }).format(Number(cents || 0)/100);
 async function api(path, method = 'GET', body) {
-  if (demo && window.NOKTO_ADMIN_DEMO) return window.NOKTO_ADMIN_DEMO(path,method,body);
+  if (demo && window.MON_INTERVENANT_ADMIN_DEMO) return window.MON_INTERVENANT_ADMIN_DEMO(path,method,body);
   const r = await fetch('/api/admin/' + path,{ method, credentials:'same-origin',
     headers:body === undefined ? {} : { 'Content-Type':'application/json' }, body:body === undefined ? undefined : JSON.stringify(body) });
   const result = await r.json(); if (!r.ok) throw new Error(result.error || 'Erreur de la console.'); return result;
@@ -153,7 +153,7 @@ function renderOverview(d) {
   title.append(el('h2','Activité des demandes'),el('p','14 derniers jours · UTC')); head.append(title);
   activity.append(head,chart(d.series));
   const finance = el('section','','panel'); finance.append(el('h2','Paiements confirmés'));
-  for (const [label,value] of [['Volume des prestations',money(d.volume)],['Commissions NOKTO',money(d.fees)]]) {
+  for (const [label,value] of [['Volume des prestations',money(d.volume)],['Commissions de Mon intervenant',money(d.fees)]]) {
     const line=el('div','','finance-line'); line.append(el('span',label),el('strong',value)); finance.append(line);
   }
   finance.append(button('Voir les paiements',() => { location.hash='payments'; })); panels.append(activity,finance);
@@ -213,7 +213,7 @@ function renderPerformance(data) {
     ['Premier devis',b.firstResponseMinutes === null ? '—' : b.firstResponseMinutes + ' min','Délai moyen'],
     ['Prestations terminées',b.completed,'Sur la période'],
     ['Note moyenne',b.averageRating === null ? '—' : b.averageRating + '/5',b.reviewCount + ' avis visibles'],
-    ['Commission NOKTO',money(b.fees),money(b.volume) + ' de volume payé']
+    ['Commission de Mon intervenant',money(b.fees),money(b.volume) + ' de volume payé']
   ]) {
     const card=el('div','','sensor-card'); card.append(el('span',name),el('strong',value),el('small',detail)); cards.append(card);
   }

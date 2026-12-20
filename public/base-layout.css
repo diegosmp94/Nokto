@@ -232,3 +232,6 @@ dialog::backdrop { background: #20133180; }
 .tag,.provider-avatar,.close { border-radius:4px; }
 .filters { box-shadow:none; }
 dialog { border:1px solid var(--line); }
+
+.brand,.ws-brand { white-space:nowrap; }
+.brand img,.ws-brand img { flex-shrink:0; }

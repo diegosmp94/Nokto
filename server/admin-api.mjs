@@ -146,7 +146,7 @@ export function createAdminApi({ db, member, requireMember, readJson, checkPassw
       const result = actions[action]();
       if (!result.changes) throw fail(409, 'Élément introuvable ou déjà traité.');
       if (['approve-provider','reject-provider'].includes(action)) notify(targetId, action === 'approve-provider' ?
-        'Votre profil professionnel a été validé par NOKTO.' : 'Votre profil professionnel a été refusé. Contactez l’assistance pour en connaître le motif.');
+        'Votre profil professionnel a été validé par Mon intervenant.' : 'Votre profil professionnel a été refusé. Contactez l’assistance pour en connaître le motif.');
       run('INSERT INTO admin_audit VALUES (?,?,?,?,?,?)', randomUUID(), actor.id, action, targetId, reason, now());
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }

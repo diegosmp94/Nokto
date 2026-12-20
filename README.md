@@ -1,4 +1,4 @@
-# NOKTO
+# Mon intervenant
 
 Plateforme de mise en relation de professionnels demandeurs et de prestataires autorisés pour des interventions locales en France métropolitaine. Les particuliers peuvent consulter les profils et exercer le rôle de prestataire si leur compte y est autorisé. La publication des demandes leur est interdite.
 
@@ -8,15 +8,15 @@ Plateforme de mise en relation de professionnels demandeurs et de prestataires a
 
 Le professionnel demandeur peut renseigner une fourchette de budget, un délai et la personne chargée des fournitures. Le budget reste privé sauf si le demandeur choisit explicitement de le partager. Il peut comparer les formules par prix total, délai ou note, filtrer selon son budget et sélectionner des options.
 
-Le prestataire peut préparer jusqu’à cinq formules, avec des lignes à la prestation uniquement, des options facultatives, un délai, une remise et un taux de TVA applicable à la formule. Le simulateur local aide à calculer un prix de vente à partir des coûts, de la majoration, de la remise et de la TVA renseignés. Les coûts internes restent dans le navigateur. Les quantités correspondent à des nombres entiers de prestations. Les anciens devis restent consultables selon leurs conditions initiales. Le total retenu est fixe et aucun décompte automatique du temps réel n’est effectué. Les formules envoyées sont figées. Le serveur recalcule le prix retenu en centimes et le paiement utilise ce montant. La commission NOKTO de 10 % est incluse dans le total payé. Les devis forfaitaires antérieurs restent utilisables.
+Le prestataire peut préparer jusqu’à cinq formules, avec des lignes à la prestation uniquement, des options facultatives, un délai, une remise et un taux de TVA applicable à la formule. Le simulateur local aide à calculer un prix de vente à partir des coûts, de la majoration, de la remise et de la TVA renseignés. Les coûts internes restent dans le navigateur. Les quantités correspondent à des nombres entiers de prestations. Les anciens devis restent consultables selon leurs conditions initiales. Le total retenu est fixe et aucun décompte automatique du temps réel n’est effectué. Les formules envoyées sont figées. Le serveur recalcule le prix retenu en centimes et le paiement utilise ce montant. La commission de Mon intervenant de 10 % est incluse dans le total payé. Les devis forfaitaires antérieurs restent utilisables.
 
 La rubrique Analyse des prix de l’administration affiche les répartitions des premières formules proposées et des prestations payées sur 90 jours, pour les demandes publiques. Une catégorie apparaît à partir de cinq prestataires distincts. Les percentiles sont calculés sur les observations, sans ajustement automatique des prix. Les périmètres des prestations peuvent différer. Le taux de TVA doit être renseigné selon la situation du prestataire. Le calcul actuel applique un taux unique par formule.
 
 - Annuaire public, recherche par métier et ville, pagination et profils partageables.
 - Comptes particuliers et professionnels, confirmation de l’adresse e-mail, récupération du mot de passe et gestion du profil.
 - Demandes publiques ou privées réservées aux professionnels autorisés, devis, messagerie et suivi dans un tableau de bord. Les avis sont réservés au demandeur connecté après la fin de la prestation.
-- Sélection d’un devis, paiement par carte via Stripe Connect et commission NOKTO de 10 % du prix payé.
-- Les frais Stripe sont supportés par NOKTO sur sa commission. Les fonds destinés au prestataire sont transférés sur son compte connecté selon les règles de Stripe.
+- Sélection d’un devis, paiement par carte via Stripe Connect et commission de Mon intervenant de 10 % du prix payé.
+- Les frais Stripe sont supportés par Mon intervenant sur sa commission. Les fonds destinés au prestataire sont transférés sur son compte connecté selon les règles de Stripe.
 - Avis et notes après une prestation payée puis terminée. Les prestataires peuvent signaler un doute sur un avis.
 - Assistance, signalements, modération et traitement manuel des demandes relatives aux données.
 
@@ -35,9 +35,9 @@ Sans clés Stripe, les paiements et la sélection des devis sont désactivés. P
 
 ## Paiements Stripe Connect
 
-NOKTO crée une session Checkout sur son compte de plateforme avec une destination connectée et une commission de 10 %. Stripe déduit ses frais du compte de plateforme pour ce type de paiement. La plateforme assume également les remboursements et contestations associés. Confirmer les responsabilités contractuelles, fiscales et commerciales avec les conseillers de l’entreprise avant le lancement.
+Mon intervenant crée une session Checkout sur son compte de plateforme avec une destination connectée et une commission de 10 %. Stripe déduit ses frais du compte de plateforme pour ce type de paiement. La plateforme assume également les remboursements et contestations associés. Confirmer les responsabilités contractuelles, fiscales et commerciales avec les conseillers de l’entreprise avant le lancement.
 
-Le prestataire ouvre son compte connecté depuis son tableau de bord et complète la procédure Stripe. Pour les professionnels, NOKTO valide préalablement le profil. Le client choisit un devis puis est redirigé vers Checkout. Seul un événement signé de Stripe confirme le paiement. Le retour du navigateur ne suffit pas à valider le paiement.
+Le prestataire ouvre son compte connecté depuis son tableau de bord et complète la procédure Stripe. Pour les professionnels, Mon intervenant valide préalablement le profil. Le client choisit un devis puis est redirigé vers Checkout. Seul un événement signé de Stripe confirme le paiement. Le retour du navigateur ne suffit pas à valider le paiement.
 
 Configurer les événements du compte de plateforme vers `/api/payments/webhook` avec `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `refund.created`, `refund.updated`, `refund.failed`, `charge.refunded` et `charge.dispute.created`. Le serveur contrôle la signature, le montant et la session. Les contestations et remboursements externes ouvrent un ticket pour examen. Prévoir une procédure de rapprochement dans Stripe.
 
@@ -58,9 +58,9 @@ Ne jamais placer de secrets dans Git ou dans le navigateur. `STRIPE_TEST_MODE=tr
 
 Copier `config/business.example.json` vers `config/business.json` et compléter les champs avec les informations validées par l’entreprise. Le fichier réel est ignoré par Git. Les valeurs SIREN et e-mail de l’exemple proviennent des informations communiquées et restent à confirmer. L’identité de la société, son siège, son responsable de publication et son hébergeur restent à renseigner.
 
-Les champs décrivent également le rôle de NOKTO, le classement, la modération, les réclamations, les conditions des utilisateurs et professionnels, les traitements de données et les transferts. Les pages légales utilisent ce fichier uniquement lorsqu’il est complet. La production refuse de démarrer sans cette configuration.
+Les champs décrivent également le rôle de Mon intervenant, le classement, la modération, les réclamations, les conditions des utilisateurs et professionnels, les traitements de données et les transferts. Les pages légales utilisent ce fichier uniquement lorsqu’il est complet. La production refuse de démarrer sans cette configuration.
 
-La production demande aussi `config/platform-billing.json`, à copier depuis `config/platform-billing.example.json`. Le fichier contient les mentions fiscales de NOKTO, le traitement TTC de la commission à confirmer et le taux de TVA correspondant en points de base. Par exemple, 20 % correspond à 2000. Le fichier réel est ignoré par Git. Aucune valeur fiscale ne doit être choisie sans validation de l’exploitant. Le démarrage de production est bloqué si cette configuration manque ou est invalide.
+La production demande aussi `config/platform-billing.json`, à copier depuis `config/platform-billing.example.json`. Le fichier contient les mentions fiscales de Mon intervenant, le traitement TTC de la commission à confirmer et le taux de TVA correspondant en points de base. Par exemple, 20 % correspond à 2000. Le fichier réel est ignoré par Git. Aucune valeur fiscale ne doit être choisie sans validation de l’exploitant. Le démarrage de production est bloqué si cette configuration manque ou est invalide.
 
 L’émission PDF et l’archivage en base ne constituent pas une intégration à une plateforme agréée de facturation électronique. Faire valider les mandats, la numérotation, les mentions, la fiscalité et les obligations de facturation électronique applicables avant lancement. Les anciennes prestations sans dossier de facturation demandent un traitement manuel. Sources de référence
 
@@ -76,9 +76,9 @@ La console se trouve à `/admin.html`. Elle propose un tableau de bord, les prof
 
 ### Facturation, créneaux et litiges
 
-Les espaces membres proposent les rubriques Facturation, Créneaux ou Disponibilités et Litiges. Un professionnel renseigne ses données fiscales et peut autoriser l’émission de ses factures de prestations par NOKTO. Le demandeur complète également son profil de facturation avant la sélection d’un devis professionnel. Un particulier prestataire reçoit un reçu de paiement. Ses coordonnées privées de facturation servent à établir les documents de commission NOKTO lorsque cette facturation est configurée.
+Les espaces membres proposent les rubriques Facturation, Créneaux ou Disponibilités et Litiges. Un professionnel renseigne ses données fiscales et peut autoriser l’émission de ses factures de prestations par Mon intervenant. Le demandeur complète également son profil de facturation avant la sélection d’un devis professionnel. Un particulier prestataire reçoit un reçu de paiement. Ses coordonnées privées de facturation servent à établir les documents de commission de Mon intervenant lorsque cette facturation est configurée.
 
-Le paiement confirmé crée une facture d’acompte et, pour les professionnels, la fin de la prestation crée une facture de solde. Les PDF sont conservés avec les données figées et une numérotation dédiée par SIREN. Les commissions NOKTO et les avoirs après remboursement disposent de documents séparés. Les participants ne peuvent télécharger que leurs documents. La facturation suppose une configuration fiscale exacte et un mandat valable.
+Le paiement confirmé crée une facture d’acompte et, pour les professionnels, la fin de la prestation crée une facture de solde. Les PDF sont conservés avec les données figées et une numérotation dédiée par SIREN. Les commissions de Mon intervenant et les avoirs après remboursement disposent de documents séparés. Les participants ne peuvent télécharger que leurs documents. La facturation suppose une configuration fiscale exacte et un mandat valable.
 
 Les prestataires ajoutent des plages jusqu’à 90 jours à l’avance. Après paiement, le demandeur choisit une durée et réserve un créneau disponible. Les chevauchements sont bloqués. Les deux participants peuvent annuler un créneau avant son début.
 
@@ -96,7 +96,7 @@ La rubrique Performance présente des mesures API sur 15 ou 60 minutes, les erre
 
 Les indicateurs métier portent sur les demandes publiques créées dans les 30 derniers jours. Ils incluent les devis, les attributions, le délai moyen jusqu’au premier devis, les avis visibles et les commissions des paiements confirmés de cette cohorte.
 
-Les mesures techniques sont agrégées en mémoire par minute et par catégorie de service. Les percentiles utilisent au maximum 256 échantillons par minute, service et mesure. Les mesures disparaissent au redémarrage et restent propres à chaque instance. Les alertes affichées sont des seuils indicatifs, sans notification externe. Les mesures navigateur sont envoyées à NOKTO à la sortie de page, sans cookie ni identifiant applicatif, avec respect de DNT et GPC lorsqu’ils sont signalés. Les navigateurs peuvent omettre certaines mesures. Faire valider ce traitement et son information dans le cadre de la politique de confidentialité avant la mise en production.
+Les mesures techniques sont agrégées en mémoire par minute et par catégorie de service. Les percentiles utilisent au maximum 256 échantillons par minute, service et mesure. Les mesures disparaissent au redémarrage et restent propres à chaque instance. Les alertes affichées sont des seuils indicatifs, sans notification externe. Les mesures navigateur sont envoyées à Mon intervenant à la sortie de page, sans cookie ni identifiant applicatif, avec respect de DNT et GPC lorsqu’ils sont signalés. Les navigateurs peuvent omettre certaines mesures. Faire valider ce traitement et son information dans le cadre de la politique de confidentialité avant la mise en production.
 
 ### Espaces membres
 
@@ -135,11 +135,11 @@ Vérifier les informations professionnelles et les qualifications requises avant
 L’application nécessite un serveur Node.js avec un disque persistant et un accès HTTPS. Un hébergement de fichiers statiques seul ne peut pas exécuter le serveur.
 
 ~~~sh
-docker build -t nokto .
+docker build -t mon-intervenant .
 docker run --env-file .env -p 3000:3000 \
   -v nokto-data:/app/data \
   -v "$PWD/config/business.json:/app/config/business.json:ro" \
-  -v "$PWD/config/platform-billing.json:/app/config/platform-billing.json:ro" nokto
+  -v "$PWD/config/platform-billing.json:/app/config/platform-billing.json:ro" mon-intervenant
 ~~~
 
 Configurer le mandataire HTTPS et les secrets chez l’hébergeur. Le processus du conteneur doit pouvoir lire le fichier de configuration monté. Prévoir sauvegardes chiffrées, restauration testée, supervision et protection réseau. Le limiteur utilise l’adresse du pair réseau et doit être adapté à l’infrastructure du mandataire. Pour plusieurs instances ou un trafic important, prévoir une base et une limitation distribuées.
@@ -152,13 +152,13 @@ Les mots de passe utilisent scrypt, les sessions et jetons sont stockés sous fo
 
 La vérification des professionnels est manuelle. L’application ne contrôle pas automatiquement les qualifications ou assurances des métiers réglementés. La validation juridique des textes, les procédures de litige et de remboursement, les obligations de facturation et une revue de sécurité restent nécessaires avant ouverture au public.
 
-Cette application est autonome. Elle ne modifie pas automatiquement le site déjà hébergé sur nokto.pro.
+Cette application est autonome. Son serveur doit être déployé chez un hébergeur compatible avec Node.js.
 
 ## Aperçu GitHub Pages
 
 Le workflow `.github/workflows/pages.yml` construit un aperçu statique avec des profils fictifs. La console de démonstration est accessible depuis l’accueil ou `/admin.html`, et les deux espaces membres depuis `/espace.html`. Les décisions simulées et les demandes de démonstration sont conservées en mémoire pendant la visite. Il ne contient aucun compte réel et n’envoie aucune demande ni aucun paiement.
 
-Dans **Settings → Pages → Build and deployment → Source**, choisir **GitHub Actions**. Puis lancer **Actions → Publier l’aperçu NOKTO → Run workflow** sur `main` si le premier lancement a précédé l’activation de Pages. GitHub fournit l’adresse dans le résultat du déploiement.
+Dans **Settings → Pages → Build and deployment → Source**, choisir **GitHub Actions**. Puis lancer **Actions → Publier l’aperçu Mon intervenant → Run workflow** sur `main` si le premier lancement a précédé l’activation de Pages. GitHub fournit l’adresse dans le résultat du déploiement.
 
 GitHub Pages pour un dépôt privé dépend de l’offre GitHub. Vérifier la visibilité du site dans les paramètres avant publication. Le serveur Node.js, SQLite, les comptes et les paiements de la version complète nécessitent un hébergement serveur distinct.
 

@@ -1,4 +1,4 @@
-name: Vérifications NOKTO
+name: Vérifications Mon intervenant
 on:
   push:
     branches: [main]

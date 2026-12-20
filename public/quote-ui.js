@@ -120,7 +120,7 @@ export function renderComparison(data,onChoose) {
       const lines=el('ul','','quote-breakdown');
       for(const l of result.lines) lines.append(el('li',lineText(l)+' = '+euro(l.total)));
       detail.append(lines,el('p','Sous-total '+euro(result.subtotal)+' · Remise '+euro(result.discount)+' · TVA '+euro(result.tax),'fine'),
-        el('p','Commission NOKTO incluse · '+euro(result.fee),'fine'));
+        el('p','Commission de Mon intervenant incluse · '+euro(result.fee),'fine'));
       const cap=limit();
       budgetNote.textContent=cap===null || !Number.isFinite(cap)?'':result.total<=cap?'Dans votre budget':'Dépassement · '+euro(result.total-cap);
     }
@@ -162,7 +162,7 @@ export function renderQuoteDetail(data) {
       el('p',option.note || 'Périmètre à confirmer','fine'),
       el('p',option.days===null?'Délai à confirmer':option.days+' jour(s)','fine'),lines,
       el('p','Remise · '+euro(result.discount)+' · TVA · '+euro(result.tax),'fine'),
-      el('p','Commission NOKTO incluse · '+euro(result.fee),'fine'),
+      el('p','Commission de Mon intervenant incluse · '+euro(result.fee),'fine'),
       el('output','Total · '+euro(result.total),'quote-total'));
     if(!chosen) for(const line of option.lines.filter(l=>l.optional)) body.append(el('p','Option disponible · '+line.label+' · '+euro(Math.round(line.quantityMilli*line.unitCents/1000))+' avant taxe et remise','fine'));
   }

@@ -24,7 +24,7 @@
   const bookings=[], disputes=[], documents=[{id:id(71),number:'NK-DEMO-000001',kind:'final',title:'Monter une bibliothèque',createdAt:ago(3)}];
   let billingProfile=null;
   let unread=2, serial=100;
-  window.NOKTO_WORKSPACE_DEMO=async (path,method,body) => {
+  window.MON_INTERVENANT_WORKSPACE_DEMO=async (path,method,body) => {
     if (path==='/me') return {member};
     if(path.startsWith('/history?')) {
       const params=new URLSearchParams(path.split('?')[1]),kind=params.get('kind');

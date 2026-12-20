@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>Mon intervenant</title>
+  <rect width="40" height="40" rx="10" fill="#17685e"/>
+  <path d="M6.5 29V11h4.4l6.5 9.2 6.5-9.2h4.4v18h-4.1V17.7l-6.8 9.4-6.8-9.4V29z" fill="#fff"/>
+  <path d="M31 16h3.8v13H31z" fill="#fff"/>
+  <circle cx="32.9" cy="12.1" r="2.1" fill="#a9e3c4"/>
+</svg>

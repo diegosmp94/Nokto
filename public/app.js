@@ -37,7 +37,7 @@ function favoriteButton(id) {
   }),true);
   return b;
 }
-const icons = window.NOKTO_ICONS;
+const icons = window.MON_INTERVENANT_ICONS;
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -159,7 +159,7 @@ function needLogin(action) {
 }
 function termsPrompt(next = () => dashboard()) {
   openModal('Conditions d’utilisation', formWith([
-    el('p', {}, el('a', { href:'/plateforme.html', target:'_blank', rel:'noopener' }, 'Lire les conditions de NOKTO')),
+    el('p', {}, el('a', { href:'/plateforme.html', target:'_blank', rel:'noopener' }, 'Lire les conditions de Mon intervenant')),
     el('label', { class:'check-field' }, el('input', { type:'checkbox', required:true }), 'J’accepte les conditions en vigueur.')
   ], 'Accepter', async () => {
     await api('/accept-terms', 'POST', { accepted:true });
@@ -193,7 +193,7 @@ function auth(register) {
     fields.push(...identityFields(), tradeField());
     if (legalConfigured) fields.push(el('label', { class:'check-field' },
       el('input', { type:'checkbox', name:'termsAccepted', required:true }),
-      'J’accepte les ', el('a', { href:'/plateforme.html', target:'_blank', rel:'noopener' }, 'conditions de NOKTO'), '.'));
+      'J’accepte les ', el('a', { href:'/plateforme.html', target:'_blank', rel:'noopener' }, 'conditions de Mon intervenant'), '.'));
   }
   const form = formWith(fields, register ? 'Créer mon compte' : 'Se connecter', async (data, node) => {
     const result = await api(register ? '/register' : '/login', 'POST', register ? profileData(data, node) : data);
@@ -205,7 +205,7 @@ function auth(register) {
     if (next) next(); else location.assign('/espace.html');
   });
   openModal(register ? 'Créer un compte' : 'Se connecter', form,
-    el('p', { class:'switch' }, register ? 'Déjà membre ? ' : 'Nouveau sur NOKTO ? ',
+    el('p', { class:'switch' }, register ? 'Déjà membre ? ' : 'Nouveau sur Mon intervenant ? ',
       btn(register ? 'Se connecter' : 'Créer un compte', () => auth(!register), true)),
     ...(!register ? [btn('Mot de passe oublié', forgotPassword, true)] : []),
     el('p', { class:'fine' }, 'Votre adresse e-mail reste privée. Consultez la ', el('a', { href:'/confidentialite.html' }, 'politique de confidentialité'), '.'));
@@ -273,7 +273,7 @@ async function showProvider(providerId) {
     if (p.kind === 'professionnel') {
       nodes.push(el('p', {}, p.business_name + ' · SIRET ' + p.siret),
         el('p', {}, p.business_address),
-        el('p', { class:'fine' }, p.professional_status === 'approved' ? 'Informations professionnelles vérifiées par NOKTO' : 'Professionnel déclaré, vérification en attente'));
+        el('p', { class:'fine' }, p.professional_status === 'approved' ? 'Informations professionnelles vérifiées par Mon intervenant' : 'Professionnel déclaré, vérification en attente'));
     }
     if (p.reviewItems.length) {
       nodes.push(el('h3', {}, 'Avis récents'));
@@ -294,7 +294,7 @@ function reportReview(publicId) {
     field('Motif du doute sur l’authenticité', 'reason', { tag:'textarea', required:true, minlength:20, maxlength:1000, rows:4 })
   ], 'Envoyer le signalement', async (data) => {
     await api('/reviews/' + publicId + '/report', 'POST', data);
-    openModal('Signalement envoyé', el('p', {}, 'NOKTO examinera votre signalement.'));
+    openModal('Signalement envoyé', el('p', {}, 'Mon intervenant examinera votre signalement.'));
   }));
 }
 function setProviderSearch(category, city, push = true) {
@@ -381,7 +381,7 @@ function offerForm(job) {
   openModal('Répondre à la demande', el('p', {}, job.title), formWith([
     simulator,builder.element,
     field('Votre proposition', 'message', { tag:'textarea', required:true, minlength:10, maxlength:1500, rows:4 }),
-    el('p', { class:'fine' }, 'NOKTO prélève 10 % du prix du devis. Les frais de paiement sont pris sur cette commission.')
+    el('p', { class:'fine' }, 'Mon intervenant prélève 10 % du prix du devis. Les frais de paiement sont pris sur cette commission.')
   ], 'Envoyer ma proposition', async (data) => {
     await api('/jobs/' + job.id + '/offers', 'POST', { message:data.message, formulas:builder.read() });
     modal.close(); await dashboard();
@@ -539,7 +539,7 @@ function renderCategories() {
     grid.append(el('button', { class:'category-card', type:'button', onClick:() => {
       setProviderSearch(cat, '');
     } }, el('span', { class:'category-icon' }, icon(cat)),
-      el('span', { class:'category-copy' }, el('strong', {}, cat), el('span', {}, window.NOKTO_CATEGORY_DETAILS[cat] || '')),
+      el('span', { class:'category-copy' }, el('strong', {}, cat), el('span', {}, window.MON_INTERVENANT_CATEGORY_DETAILS[cat] || '')),
       el('span', { class:'category-arrow', 'aria-hidden':'true' }, '↗')));
   }
 }
@@ -648,7 +648,7 @@ $('#navigation').addEventListener('click', (event) => {
     else if (intent === 'profile') needLogin(editProfile);
     else if (intent === 'notifications') needLogin(() => $('#notifications-button').click());
     else if (intent === 'payment') needLogin(() => $('#payment-account-button').click());
-    else if (intent === 'logout') needLogin(() => { if (confirm('Se déconnecter de NOKTO ?')) $('#logout').click(); });
+    else if (intent === 'logout') needLogin(() => { if (confirm('Se déconnecter de votre compte ?')) $('#logout').click(); });
     else if (intent === 'activity') needLogin(async () => {
       await dashboard(); const tab=params.get('tab'); if (['jobs','incoming','offers'].includes(tab)) selectMemberTab(tab);
     });

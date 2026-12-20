@@ -163,7 +163,7 @@ dialog::backdrop { background:#211b3266; }
   .ws-hero { align-items:start; }
 }
 
-/* Surfaces des espaces NOKTO */
+/* Surfaces des espaces Mon intervenant */
 :root { --ink:#192820; --muted:#52645a; --purple:#20664d; --deep:#174b39; --line:#dce5dc; --bg:#f4f7f1; --pale:#e7f0e8; }
 .ws-sidebar { background:#192b22; color:white; border:0; }
 .ws-brand { color:white; }
@@ -195,3 +195,6 @@ dialog::backdrop { background:#211b3266; }
 .ws-operation-row { border-top:1px solid var(--line); padding:12px 0; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
 .ws-operation-row p { font-size:.9rem; }
 .ws-error { color:#a13028; }
+
+.ws-brand { white-space:nowrap; font-size:1.25rem; letter-spacing:-.045em; gap:8px; }
+.ws-brand img { width:32px; height:32px; flex-shrink:0; }

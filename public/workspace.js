@@ -38,7 +38,7 @@ function link(label,actionName,params={},primary=false) {
   a.href='/?' + new URLSearchParams({action:actionName,space:role,...params}); return a;
 }
 async function api(path,method='GET',body) {
-  if (demo) return window.NOKTO_WORKSPACE_DEMO(path,method,body);
+  if (demo) return window.MON_INTERVENANT_WORKSPACE_DEMO(path,method,body);
   const r=await fetch('/api' + path,{method,credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json'},
     body:body===undefined?undefined:JSON.stringify(body)});
   const data=await r.json(); if (!r.ok) throw new Error(data.error || 'Une erreur est survenue.'); return data;
@@ -286,7 +286,7 @@ async function demoAction(name,params={}) {
     const r=await api('/notifications'); await api('/read','POST',{}); await refresh(); render();
     dialog('Notifications · démo',...r.items.map(n=>el('p',n.body)));
   } else if (name==='logout') dialog('Déconnexion · démo',el('p','Cette démonstration reste accessible sans compte.'),action('Fermer',()=>$('#ws-dialog').close()));
-  else dialog('Compte de paiement · démo',el('p','La configuration du compte est disponible sur le serveur NOKTO.'),action('Fermer',()=>$('#ws-dialog').close()));
+  else dialog('Compte de paiement · démo',el('p','La configuration du compte est disponible sur le serveur de Mon intervenant.'),action('Fermer',()=>$('#ws-dialog').close()));
 }
 async function refresh() {
   const m=await api('/me');
@@ -302,7 +302,7 @@ async function refresh() {
   } catch (e) {
     $('#ws-status').replaceChildren(document.createTextNode(e.message + ' '));
     if (!demo) {
-      const a=el('a','Se connecter sur NOKTO','ws-primary'), space=location.hash.startsWith('#provider/')?'provider':'client';
+      const a=el('a','Se connecter sur Mon intervenant','ws-primary'), space=location.hash.startsWith('#provider/')?'provider':'client';
       a.href='/?action=signin&space=' + space; $('#ws-status').append(a);
     }
   }

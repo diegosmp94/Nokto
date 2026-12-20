@@ -29,7 +29,7 @@
   let elevated = true, auditId = 100, failedMail=true;
   const labels = { 'approve-provider':'approved','reject-provider':'rejected' };
   const lower = x => String(x ?? '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  window.NOKTO_ADMIN_DEMO = async (path, method, body) => {
+  window.MON_INTERVENANT_ADMIN_DEMO = async (path, method, body) => {
     const url = new URL(path,'https://demo.invalid/');
     const route = url.pathname.slice(1);
     if (route === 'session') return {authenticated:true,eligible:true,elevated};

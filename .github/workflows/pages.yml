@@ -1,4 +1,4 @@
-name: Publier l’aperçu NOKTO
+name: Publier l’aperçu Mon intervenant
 on:
   push:
     branches: [main]
@@ -34,7 +34,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: nokto-pages
+  group: mon-intervenant-pages
   cancel-in-progress: true
 jobs:
   deploy:

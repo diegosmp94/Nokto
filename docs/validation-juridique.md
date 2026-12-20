@@ -1,6 +1,6 @@
 # Préparation des textes et procédures
 
-Ce document sert de liste de travail pour l’exploitant de NOKTO. Faire valider les textes par un professionnel du droit adapté à la place de marché avant publication.
+Ce document sert de liste de travail pour l’exploitant de Mon intervenant. Faire valider les textes par un professionnel du droit adapté à la place de marché avant publication.
 
 ## Informations de l’éditeur
 
@@ -8,7 +8,7 @@ Confirmer la dénomination sociale, la forme juridique, le siège, le SIREN comm
 
 ## Conditions de la plateforme
 
-Décrire la mise en relation, les responsabilités de chaque partie, les prix, la commission de 10 %, les frais de paiement supportés par NOKTO et le paiement à la sélection du devis. Définir les règles d’annulation, d’exécution, de remboursement, de contestation et de facturation. Examiner les règles applicables au droit de rétractation et aux interventions urgentes. Identifier le médiateur de la consommation compétent pour les activités concernées et organiser les réclamations.
+Décrire la mise en relation, les responsabilités de chaque partie, les prix, la commission de 10 %, les frais de paiement supportés par Mon intervenant et le paiement à la sélection du devis. Définir les règles d’annulation, d’exécution, de remboursement, de contestation et de facturation. Examiner les règles applicables au droit de rétractation et aux interventions urgentes. Identifier le médiateur de la consommation compétent pour les activités concernées et organiser les réclamations.
 
 Les profils distinguent les professionnels et particuliers occasionnels. Définir les contrôles d’identité, de qualification et d’assurance requis selon les métiers, ainsi que les conséquences d’une suspension. Vérifier les obligations de déclaration et d’information applicables aux opérateurs de plateformes.
 
@@ -30,7 +30,7 @@ Identifier le responsable de traitement, les finalités et bases légales, les d
 
 - Valider les mentions des factures de prestation, de commission et des avoirs, ainsi que la numérotation dédiée.
 - Formaliser le mandat de facturation avant de laisser un professionnel l’activer.
-- Confirmer le traitement fiscal de la commission de 10 % et renseigner le fichier de configuration privé de NOKTO.
+- Confirmer le traitement fiscal de la commission de 10 % et renseigner le fichier de configuration privé de Mon intervenant.
 - Vérifier les obligations de facturation électronique et le recours éventuel à une plateforme agréée.
 - Définir les règles de remboursement, les délais de contestation et la procédure de rapprochement Stripe.
 - Valider les durées de conservation des pièces, des litiges et des coordonnées de facturation.

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const path = process.env.REQUEST_DB || resolve('data/nokto.sqlite');
-if (!existsSync(path)) { console.error('Base NOKTO introuvable.'); process.exit(1); }
+if (!existsSync(path)) { console.error('Base Mon intervenant introuvable.'); process.exit(1); }
 const [command = 'pending', value] = process.argv.slice(2);
 const allowed = ['pending','approve','revoke','tickets','close','purge-expired'];
 if (!allowed.includes(command)) { console.error('Commandes : pending, approve ID, revoke ID, tickets, close ID, purge-expired.'); process.exit(1); }

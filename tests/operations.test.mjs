@@ -11,7 +11,7 @@ import { platformBillingProfile } from '../server/billing.mjs';
 import { createNotificationDelivery } from '../server/notifications.mjs';
 
 const password='MotDePasseDeTest123!';
-const business={legalName:'NOKTO Test',legalForm:'SAS',registeredOffice:'10 rue Exemple, 75001 Paris',siren:'987654321'};
+const business={legalName:'Mon intervenant Test',legalForm:'SAS',registeredOffice:'10 rue Exemple, 75001 Paris',siren:'987654321'};
 const platform=()=>platformBillingProfile(business,{capital:'1 000 €',registration:'RCS Paris',
   vatMode:'vat',vatNumber:'FRXX987654321',discountTerms:'Néant',lateTerms:'Trois fois le taux d’intérêt légal',
   commissionTaxTreatment:'included',commissionVatBps:2000});

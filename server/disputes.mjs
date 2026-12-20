@@ -65,7 +65,7 @@ export function createDisputes({db,notify,payments,billing}) {
       notify(order.owner_id,'Votre remboursement a été confirmé par Stripe.');
       notify(order.provider_id,'Un remboursement a été confirmé pour la prestation.');
     } else if(status==='refund_failed') {
-      notify(order.owner_id,'Le remboursement nécessite une vérification par NOKTO.');
+      notify(order.owner_id,'Le remboursement nécessite une vérification par Mon intervenant.');
     }
     return true;
   }
