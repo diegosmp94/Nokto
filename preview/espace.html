@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-mode="demo">
+<html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,13 +9,12 @@
   <link rel="icon" href="../public/assets/mon-intervenant-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../public/studio-member.css">
   <link rel="stylesheet" href="../public/pricing.css">
-  <script src="./workspace-demo.js" defer></script>
-  <script src="../public/workspace.js" defer></script>
+  <script src="/telemetry.js" type="module"></script>
+  <script src="/workspace.js" type="module"></script>
 <link rel="stylesheet" href="../public/mobile.css">
   <script src="../public/mobile-ui.js" defer></script>
 </head>
 <body>
-  <div id="ws-demo" class="ws-demo" hidden>Démonstration · Données fictives · Aucun paiement réel</div>
   <div class="ws-shell">
     <aside class="ws-sidebar" id="ws-sidebar">
       <a class="ws-brand" href="./index.html"><img src="../public/assets/mon-intervenant-mark.svg" width="38" height="38" alt=""> Mon intervenant</a>
@@ -42,3 +41,4 @@
   <dialog id="ws-dialog"><div class="ws-dialog-head"><h2 id="ws-dialog-title"></h2><button id="ws-close" class="ws-outline" aria-label="Fermer">×</button></div><div id="ws-dialog-body"></div></dialog>
 </body>
 </html>
+
