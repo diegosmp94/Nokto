@@ -7,7 +7,11 @@ if (!projectUrl || !serviceKey) throw new Error("Supabase server environment is 
 const db = createClient(projectUrl, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
 });
-const FUNCTION_PREFIX = "/functions/v1/mon-intervenant-api";
+function apiPath(pathname) {
+  const marker = pathname.lastIndexOf("/api/");
+  if (marker >= 0) return pathname.slice(marker).replace(/\/+$/, "");
+  return pathname.replace(/\/+$/, "") || "/";
+}
 const ALLOWED_ORIGINS = new Set([
   "https://monintervenant.fr",
   "https://www.monintervenant.fr",
@@ -437,7 +441,7 @@ Deno.serve(async (req) => {
     return new Response(null, { status: 204, headers: jsonResponse(200, {}, origin).headers });
   }
   const url = new URL(req.url);
-  const path = url.pathname.startsWith(FUNCTION_PREFIX) ? (url.pathname.slice(FUNCTION_PREFIX.length) || "/") : url.pathname;
+  const path = apiPath(url.pathname);
   try {
     if (path === "/api/legal" && req.method === "GET") return jsonResponse(200, { configured: legalConfigured }, origin);
     if (path === "/api/settings" && req.method === "GET") return jsonResponse(200, { allowIndividuals: true, requireApproval: true, paymentsEnabled: false, commissionPercent: 10 }, origin);
