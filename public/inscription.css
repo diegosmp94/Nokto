@@ -1,0 +1,30 @@
+.signup-layout { width: min(1050px, calc(100% - 48px)); display: grid; grid-template-columns: .9fr 1.1fr; align-items: start; gap: clamp(32px, 7vw, 88px); }
+.signup-intro { position: sticky; top: 110px; padding-top: 18px; }
+.signup-intro h1 { font-size: clamp(2.4rem, 4vw, 4rem); }
+.signup-intro ul { padding-left: 20px; color: var(--muted); line-height: 1.9; }
+.signup-layout .form-card { display: grid; gap: 14px; }
+.signup-layout .form-card h2 { margin-bottom: 4px; font-size: 1.8rem; }
+.signup-kind, .company-fields, .signup-trades { border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0; min-width: 0; }
+.signup-kind legend, .company-fields legend, .signup-trades legend { color: var(--ink); font-weight: 750; padding: 0 6px; }
+.signup-kind { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.signup-kind label, .trade-option { display: flex; align-items: center; gap: 8px; margin: 0; }
+.signup-kind input, .trade-option input { width: auto; margin: 0; accent-color: var(--purple); }
+.signup-hint, .signup-legal, .signup-layout .fine { margin: 0; font-size: .85rem; }
+.signup-hint { border-left: 3px solid var(--purple); padding: 8px 12px; background: var(--pale); border-radius: 0 10px 10px 0; }
+.company-fields { display: grid; gap: 8px; }
+.company-fields .field input { margin-top: 5px; }
+.signup-trades > .fine { margin: 2px 0 12px; }
+.signup-success { display: grid; gap: 12px; }
+.signup-success h2, .signup-success p { margin: 0; }
+.trade-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.trade-option { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font-weight: 550; }
+.trade-option:has(input:checked) { border-color: var(--purple); background: var(--pale); }
+#signup-status:not(:empty) { margin: 0; font-weight: 650; }
+#signup-status.error { color: #a32338; }
+#signup-status.success { color: #27623e; }
+@media (max-width: 760px) {
+  .signup-layout { width: min(100% - 36px, 600px); grid-template-columns: 1fr; gap: 22px; padding-top: 34px; }
+  .signup-intro { position: static; padding: 0; }
+  .signup-intro h1 { font-size: 2.45rem; }
+}
+@media (max-width: 460px) { .trade-options { grid-template-columns: 1fr; } }

@@ -2,7 +2,7 @@ import { calculateQuote, normalizeQuote, parseDecimal } from './quote-core.js';
 
 export const euro = n => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100);
 const el=(tag,text='',cls='')=>{ const n=document.createElement(tag); if (text!=='') n.textContent=String(text); if(cls)n.className=cls; return n; };
-const unitLabel=unit=>unit==='heure'?'heure':'prestation';
+const unitLabel=()=>'prestation';
 const lineText=line=>line.label+' · '+(line.quantityMilli/1000).toLocaleString('fr-FR')+' '+unitLabel(line.billingUnit)+(line.quantityMilli>1000?'s':'')+' × '+euro(line.unitCents);
 const btn=(text,fn,cls='button secondary small')=>{const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
 function field(label,value='',placeholder='',kind='decimal') {
@@ -114,13 +114,13 @@ export function renderComparison(data,onChoose) {
     const s={card,offer,option:offer.formulas[0],total:0,extras:[]}; states.push(s);
     function updateTotal() {
       const result=calculateQuote(s.option,s.extras);s.total=result.total;
-      total.textContent='Total à payer · '+euro(result.total);
+      total.textContent='Total du devis · '+euro(result.total);
       detail.replaceChildren(el('p',s.option.note || 'Périmètre à confirmer','fine'),
         el('p',s.option.days===null?'Délai à confirmer':'Délai annoncé · '+s.option.days+' jour(s)','fine'));
       const lines=el('ul','','quote-breakdown');
       for(const l of result.lines) lines.append(el('li',lineText(l)+' = '+euro(l.total)));
       detail.append(lines,el('p','Sous-total '+euro(result.subtotal)+' · Remise '+euro(result.discount)+' · TVA '+euro(result.tax),'fine'),
-        el('p','Commission Mon intervenant prévue · '+euro(result.fee),'fine'));
+        el('p','Estimation des frais de plateforme · '+euro(result.fee),'fine'));
       const cap=limit();
       budgetNote.textContent=cap===null || !Number.isFinite(cap)?'':result.total<=cap?'Dans votre budget':'Dépassement · '+euro(result.total-cap);
     }
@@ -136,14 +136,14 @@ export function renderComparison(data,onChoose) {
     }
     select.addEventListener('change',()=>{renderOptions();reorder();});
     card.append(el('h3',offer.name),el('p',offer.reviewCount?'★ '+Number(offer.rating).toFixed(1)+' / 5 · '+offer.reviewCount+' avis':'Aucun avis visible','fine'),
-      el('p',offer.message,'preserve'),label,extras,detail,total,budgetNote,
-      btn('Choisir cette formule',()=>onChoose({offerId:offer.id,optionId:s.option.id,extras:[...s.extras],total:s.total}),'button small'));
+      el('p',offer.message,'preserve'),label,extras,detail,total,budgetNote);
+    if(typeof onChoose==='function') card.append(btn('Choisir cette formule',()=>onChoose({offerId:offer.id,optionId:s.option.id,extras:[...s.extras],total:s.total}),'button small'));
     renderOptions();list.append(card);
     s.update=updateTotal;
   }
   sort.addEventListener('change',reorder);only.addEventListener('change',reorder);
   budget.input.addEventListener('input',()=>{states.forEach(s=>s.update());reorder();});
-  root.append(el('p','Comparez le périmètre, le délai et le total de chaque formule. La commission est incluse dans le total.','fine'),
+  root.append(el('p','Comparez le périmètre, le délai et le prix annoncé par chaque prestataire.','fine'),
     controls,message,list);
   if(!states.length)list.append(el('p','Aucun devis reçu pour cette demande.'));
   reorder();return root;
@@ -162,7 +162,7 @@ export function renderQuoteDetail(data) {
       el('p',option.note || 'Périmètre à confirmer','fine'),
       el('p',option.days===null?'Délai à confirmer':option.days+' jour(s)','fine'),lines,
       el('p','Remise · '+euro(result.discount)+' · TVA · '+euro(result.tax),'fine'),
-      el('p','Commission Mon intervenant prévue · '+euro(result.fee),'fine'),
+      el('p','Estimation des frais de plateforme · '+euro(result.fee),'fine'),
       el('output','Total · '+euro(result.total),'quote-total'));
     if(!chosen) for(const line of option.lines.filter(l=>l.optional)) body.append(el('p','Option disponible · '+line.label+' · '+euro(Math.round(line.quantityMilli*line.unitCents/1000))+' avant taxe et remise','fine'));
   }
@@ -186,7 +186,7 @@ export function createPriceSimulator(onApply=null) {
       estimate={sale,discount,tax}; if(apply) apply.disabled=false;
       out.replaceChildren(el('strong','Total estimé · '+euro(r.total)),el('p','Coûts internes · '+euro(cost)),
         el('p','Prix avant remise · '+euro(sale)+' · Remise · '+euro(r.discount)),
-        el('p','TVA · '+euro(r.tax)+' · Commission incluse · '+euro(r.fee)),
+        el('p','TVA · '+euro(r.tax)+' · Frais de plateforme estimés · '+euro(r.fee)),
         el('p','Reste avant autres charges, après coûts et commission · '+euro(r.total-r.tax-r.fee-cost)));
     } catch(e) { estimate=null; if(apply)apply.disabled=true; out.replaceChildren(el('p',e.message)); }
   }

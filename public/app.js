@@ -138,7 +138,6 @@ function updateAccount() {
   const note=$('#publishing-note');
   if (note) note.hidden = !me || canPublish();
   $('#account-button').textContent = me ? 'Mon espace' : 'Se connecter';
-  $('#admin-link').hidden = !me?.isAdmin || !me?.verified;
   $('#dashboard').hidden = !me?.verified || me.termsAccepted === false;
   $('#verification-banner').hidden = !me || (me.verified && me.termsAccepted !== false);
   const terms = Boolean(me?.verified && me.termsAccepted === false);
@@ -178,6 +177,7 @@ function forgotPassword() {
   }));
 }
 function auth(register) {
+  if (register) { location.assign('/inscription.html'); return; }
   const fields = register ? [
     field('Nom affiché', 'name', { required:true, minlength:2, maxlength:60, autocomplete:'nickname' }),
     field('Ville', 'city', { required:true, minlength:2, maxlength:80, autocomplete:'address-level2' })
@@ -279,7 +279,7 @@ async function showProvider(providerId) {
         ...(me?.id === p.id ? [btn('Signaler un doute sur cet avis', () => reportReview(review.public_id), true)] : [])));
     }
     if (me?.id === p.id) nodes.push(btn('Modifier mon profil', editProfile, true));
-    else if (!me || canPublish()) nodes.push(btn('Envoyer une demande professionnelle', () => needLogin(() => postJob(p.trades[0], p))));
+    else if (canPublish()) nodes.push(btn('Envoyer une demande professionnelle', () => postJob(p.trades[0], p)));
     nodes.push(el('p', { class:'fine' }, el('a', { href:'/?prestataire=' + encodeURIComponent(p.id) + '#prestataires' }, 'Lien du profil')));
     openModal(p.name, ...nodes);
   } catch (error) { message(error); }
@@ -376,7 +376,7 @@ function offerForm(job) {
   openModal('Répondre à la demande', el('p', {}, job.title), formWith([
     simulator,builder.element,
     field('Votre proposition', 'message', { tag:'textarea', required:true, minlength:10, maxlength:1500, rows:4 }),
-    el('p', { class:'fine' }, 'Mon intervenant prélève 10 % du prix du devis. Les frais de paiement sont pris sur cette commission.')
+    el('p', { class:'fine' }, 'Le prix est fixé à la prestation. Décrivez clairement ce qui est inclus et les options proposées.')
   ], 'Envoyer ma proposition', async (data) => {
     await api('/jobs/' + job.id + '/offers', 'POST', { message:data.message, formulas:builder.read() });
     modal.close(); await dashboard();
@@ -423,23 +423,12 @@ function myJobCard(job) {
   return el('article', { class:'job-card' }, el('span', { class:'tag' }, labels[job.status]),
     el('h3', {}, job.title), el('p', {}, job.category + ' · ' + job.city), actions);
 }
-async function checkout(jobId) {
-  try {
-    $('#dashboard-status').textContent = 'Ouverture du paiement sécurisé…';
-    const result = await api('/jobs/' + jobId + '/checkout', 'POST', {});
-    location.assign(result.url);
-  } catch (error) { $('#dashboard-status').textContent = error.message; }
-}
 function offerCard(o) {
   const actions = el('div', { class:'actions' }, btn('Détail du devis',()=>showQuote(o.id),true),btn('Échanger', () => thread(o.id), true));
   if (o.mine && o.status === 'open') actions.append(btn('Comparer les formules',()=>compareQuotes(o.job_id)));
-  if (o.mine && o.selected_offer === o.id && o.status === 'assigned' && !['paid','partially_refunded','refunded','review'].includes(o.payment_status)) {
-    actions.append(btn('Payer le devis', () => checkout(o.job_id)));
-  }
   return el('article', { class:'job-card' },
     el('span', { class:'tag' }, labels[o.status] + (o.selected_offer === o.id ? ' · Proposition choisie' : '')),
     el('h3', {}, o.title), el('p', {}, (o.mine ? 'Prestataire : ' + o.provider_name : 'Demandeur : ' + o.author_name)),
-    ...(o.selected_offer === o.id ? [el('p', { class:'fine' }, o.payment_status === 'paid' ? 'Paiement confirmé' : o.payment_status === 'partially_refunded' ? 'Remboursement partiel' : o.payment_status === 'refunded' ? 'Remboursé' : o.payment_status === 'review' ? 'Paiement en cours de vérification' : 'Paiement à confirmer')] : []),
     el('strong', { class:'price' }, euros(o.selected_offer===o.id ? (o.selected_price_cents ?? o.price_cents) : o.price_cents)), el('p', { class:'preserve' }, o.message), actions);
 }
 async function showQuote(offerId) {
@@ -453,14 +442,7 @@ async function compareQuotes(jobId) {
   openModal('Comparer les devis',el('p',{},'Chargement…'));
   try {
     const data=await api('/jobs/'+jobId+'/quotes');
-    const comparison=renderComparison(data,async selection=>{
-      if (!settings.paymentsEnabled) { status.textContent='Le paiement doit être configuré avant de choisir un devis.'; return; }
-      if (!confirm('Choisir cette formule à '+euro(selection.total)+' et procéder au paiement ?')) return;
-      try {
-        await api('/jobs/'+jobId+'/select','POST',{offerId:selection.offerId,optionId:selection.optionId,extras:selection.extras});
-        modal.close(); await dashboard(false); await loadJobs(); await checkout(jobId);
-      } catch(e) { message(e); }
-    });
+    const comparison=renderComparison(data);
     openModal('Comparer · '+data.job.title,comparison);
   } catch(e) { message(e); }
 }
@@ -545,17 +527,6 @@ $('#account-button').addEventListener('click', () => {
   else if (me) dashboard(); else auth(false);
 });
 $('#verify-button').addEventListener('click', () => me?.verified ? termsPrompt() : verificationPrompt());
-$('#payment-account-button').addEventListener('click', async () => {
-  try {
-    const state = await api('/payment-account');
-    openModal('Compte de paiement',
-      el('p', {}, !state.enabled ? 'Les paiements ne sont pas encore configurés.' : state.ready ? 'Votre compte de paiement est prêt.' : 'Complétez votre inscription auprès de Stripe pour recevoir les paiements.'),
-      ...(state.enabled ? [btn(state.ready ? 'Mettre à jour mon inscription' : 'Configurer mon compte', async () => {
-        try { const result = await api('/payment-account', 'POST', {}); location.assign(result.url); }
-        catch (error) { message(error); }
-      })] : []));
-  } catch (error) { $('#dashboard-status').textContent = error.message; }
-});
 $('#notifications-button').addEventListener('click', async () => {
   try {
     const data = await api('/notifications');
@@ -621,7 +592,6 @@ $('#navigation').addEventListener('click', (event) => {
     const [cats, current, legal, options] = await Promise.all([api('/categories'), api('/me'), api('/legal'), api('/settings')]);
     categories = cats; me = current.member; legalConfigured = legal.configured; settings = options;
     renderCategories(); updateAccount(); restoreProviderSearch(); await Promise.all([loadJobs(), updateNotifications()]);
-    if (new URLSearchParams(location.search).has('paiement') && me?.verified) await dashboard();
     const params=new URLSearchParams(location.search), intent=params.get('action'), id=params.get('id');
     const space=params.get('space');
     if (intent !== 'signin' && ['client','provider'].includes(space)) {
@@ -642,7 +612,6 @@ $('#navigation').addEventListener('click', (event) => {
     else if (intent === 'compare' && validId) needLogin(() => compareQuotes(id));
     else if (intent === 'profile') needLogin(editProfile);
     else if (intent === 'notifications') needLogin(() => $('#notifications-button').click());
-    else if (intent === 'payment') needLogin(() => $('#payment-account-button').click());
     else if (intent === 'logout') needLogin(() => { if (confirm('Se déconnecter de votre compte ?')) $('#logout').click(); });
     else if (intent === 'activity') needLogin(async () => {
       await dashboard(); const tab=params.get('tab'); if (['jobs','incoming','offers'].includes(tab)) selectMemberTab(tab);
@@ -650,6 +619,3 @@ $('#navigation').addEventListener('click', (event) => {
   } catch (error) { $('#list-status').textContent = error.message; }
 })();
 setInterval(() => { if (!document.hidden) updateNotifications(); }, 60000);
-
-import { api as remoteApi } from './api-client.js';
-

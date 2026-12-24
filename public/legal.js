@@ -13,7 +13,7 @@ function paragraph(title, value) {
 api('/legal').then((data) => {
   container.replaceChildren();
   if (!data.configured) {
-    paragraph('Informations à compléter', 'Cette version de démonstration ne contient pas encore les informations légales validées par l’entreprise.');
+    paragraph('Informations de l’éditeur', 'Les informations légales de l’entreprise ne sont pas encore publiées. Pour toute question, contactez le service d’assistance.');
     return;
   }
   const pages = {

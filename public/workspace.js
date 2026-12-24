@@ -1,10 +1,9 @@
 'use strict';
 import { api as remoteApi } from './api-client.js';
 const $=s => document.querySelector(s);
-const demo=document.documentElement.dataset.mode === 'demo';
 const titles={
-  client:{home:'Vue générale',requests:'Mes demandes',offers:'Devis et échanges',calendar:'Créneaux',history:'Historique',billing:'Facturation',disputes:'Litiges',profile:'Mon profil'},
-  provider:{home:'Vue générale',opportunities:'Opportunités',incoming:'Demandes reçues',offers:'Mes propositions',calendar:'Disponibilités',history:'Historique',billing:'Facturation',disputes:'Litiges',profile:'Mon profil'}
+  client:{home:'Vue générale',requests:'Mes demandes',offers:'Devis et échanges',history:'Historique',profile:'Mon profil'},
+  provider:{home:'Vue générale',opportunities:'Opportunités',incoming:'Demandes reçues',offers:'Mes propositions',history:'Historique',profile:'Mon profil'}
 };
 const paths={
   home:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -34,12 +33,10 @@ function link(label,actionName,params={},primary=false) {
   if(actionName==='pricing') {
     const a=el('a',label,primary?'ws-primary':'ws-outline'); a.href='./prix.html'; return a;
   }
-  if (demo) return action(label,() => demoAction(actionName,params),primary);
   const a=el('a',label,primary?'ws-primary':'ws-outline');
   a.href='/?' + new URLSearchParams({action:actionName,space:role,...params}); return a;
 }
 async function api(path,method='GET',body) {
-  if (demo) return window.MON_INTERVENANT_WORKSPACE_DEMO(path,method,body);
   return remoteApi(path,method,body);
 }
 const money=n => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((n || 0)/100);
@@ -186,15 +183,15 @@ function render() {
   } else if (page==='offers') {
     root.append(sectionHead(role==='client'?'Propositions reçues':'Propositions envoyées'),
       grid(offers,offerCard,'Aucun devis pour le moment.'));
-  } else if (['calendar','billing','disputes','history'].includes(page)) {
-    import('./operations-ui.js').then(({renderOperations})=>renderOperations({page,role,root,api,member,dialog,refresh,demo}))
+  } else if (page==='history') {
+    import('./operations-ui.js').then(({renderOperations})=>renderOperations({page,role,root,api,member,dialog,refresh}))
       .catch(e=>root.append(el('p',e.message,'ws-error')));
   } else if (page==='profile') {
     const panel=el('section','','ws-panel');
     panel.append(el('h2',member.name),el('p',member.city + ' · ' + member.kind,'ws-muted'),
       el('p','Métiers : ' + (member.trades.join(', ') || 'Aucun métier renseigné'),'ws-muted'));
     const actions=el('div','','ws-actions'); actions.append(link('Modifier mon profil','profile',{},true),
-      link('Notifications' + (notifications?' ('+notifications+')':''),'notifications'),link('Compte de paiement','payment'),
+      link('Notifications' + (notifications?' ('+notifications+')':''),'notifications'),
       link('Déconnexion','logout'));
     panel.append(actions); root.append(panel);
   }
@@ -215,78 +212,6 @@ function dialog(title,...nodes) {
   if (!$('#ws-dialog').open) $('#ws-dialog').showModal();
 }
 $('#ws-close').addEventListener('click',() => $('#ws-dialog').close());
-async function demoAction(name,params={}) {
-  const data=await api('/action','POST',{name,...params});
-  if (name==='activity') { go(role,params.tab==='jobs'?'requests':'offers'); return; }
-  if (name==='compare') {
-    const [{renderComparison,euro},{exampleComparison}]=await Promise.all([import('./quote-ui.js'),import('./quote-examples.js')]);
-    const result=el('p','','ws-muted');
-    dialog('Comparaison · exemple fictif',renderComparison(exampleComparison(),s=>{
-      result.textContent='Choix simulé · '+euro(s.total)+' · Aucun paiement effectué.';
-    }),result);
-    return;
-  }
-  if (name==='quote') {
-    const [{renderQuoteDetail},{exampleComparison}]=await Promise.all([import('./quote-ui.js'),import('./quote-examples.js')]);
-    const offer=exampleComparison().offers[0];
-    dialog('Détail du devis · exemple fictif',renderQuoteDetail({...offer,selected:null})); return;
-  }
-  if (name==='publish') {
-    if (!workspace.canPublish) { dialog('Publication réservée',el('p','Seuls les professionnels autorisés peuvent publier.')); return; }
-    const form=el('form'), title=el('input'), city=el('input'), description=el('textarea');
-    title.required=true; title.placeholder='Titre'; city.required=true; city.placeholder='Ville'; description.required=true; description.placeholder='Description';
-    const category=el('select'); for (const trade of data.categories) { const o=el('option',trade); o.value=trade; category.append(o); }
-    for (const [label,control] of [['Titre',title],['Ville',city],['Métier',category],['Description',description]]) {
-      const l=el('label',label); l.append(control); form.append(l);
-    }
-    const submit=el('button','Enregistrer dans la démo','ws-primary'); submit.type='submit'; form.append(submit);
-    form.addEventListener('submit',async e => { e.preventDefault(); await api('/publish','POST',{title:title.value,city:city.value,category:category.value,description:description.value});
-      $('#ws-dialog').close(); await refresh(); go('client','requests'); });
-    dialog('Nouvelle demande · démo',form);
-  } else if (name==='job') {
-    const job=[...workspace.opportunities,...dashboard.incoming].find(j=>j.id===params.id);
-    if (!job) return;
-    const [{createQuoteBuilder},{normalizeQuote,calculateQuote}]=await Promise.all([import('./quote-ui.js'),import('./quote-core.js')]);
-    const builder=createQuoteBuilder(), form=el('form'), message=el('textarea'), error=el('p','','ws-muted');
-    message.required=true; message.minLength=10;
-    const l=el('label','Message'); l.append(message); form.append(builder.element,l,error);
-    const submit=el('button','Simuler un devis','ws-primary'); submit.type='submit'; form.append(submit);
-    form.addEventListener('submit',async e => {
-      e.preventDefault();
-      try {
-        let n=0; const options=normalizeQuote(builder.read(),()=>String(++n));
-        await api('/offer','POST',{id:job.id,price:calculateQuote(options[0]).total});
-        $('#ws-dialog').close(); await refresh(); go('provider','offers'); render();
-      } catch(e) { error.textContent=e.message; }
-    });
-    dialog(job.title + ' · démo',el('p',job.category + ' · ' + job.city),el('p',job.description || 'Demande privée de démonstration.'),form);
-  } else if (name==='offer') {
-    const list=el('div','','ws-links'), form=el('form'), input=el('textarea');
-    input.required=true; const submit=el('button','Envoyer dans la démo','ws-primary'); submit.type='submit';
-    const label=el('label','Message'); label.append(input); form.append(label,submit);
-    const update=async () => {
-      const r=await api('/messages/' + params.id);
-      list.replaceChildren(...r.messages.map(m=>el('p',m.body,'ws-muted')));
-    };
-    form.addEventListener('submit',async e => {
-      e.preventDefault(); await api('/messages/' + params.id,'POST',{body:input.value}); input.value=''; await update();
-    });
-    await update(); dialog('Échange · démo',list,form);
-  } else if (name==='profile') {
-    const form=el('form'), nameInput=el('input'), city=el('input'); nameInput.value=member.name; city.value=member.city;
-    nameInput.required=true; city.required=true;
-    for (const [label,control] of [['Nom',nameInput],['Ville',city]]) { const l=el('label',label); l.append(control); form.append(l); }
-    const submit=el('button','Enregistrer','ws-primary'); submit.type='submit'; form.append(submit);
-    form.addEventListener('submit',async e => {
-      e.preventDefault(); await api('/profile','POST',{name:nameInput.value,city:city.value}); $('#ws-dialog').close(); await refresh(); render();
-    });
-    dialog('Profil · démo',form);
-  } else if (name==='notifications') {
-    const r=await api('/notifications'); await api('/read','POST',{}); await refresh(); render();
-    dialog('Notifications · démo',...r.items.map(n=>el('p',n.body)));
-  } else if (name==='logout') dialog('Déconnexion · démo',el('p','Cette démonstration reste accessible sans compte.'),action('Fermer',()=>$('#ws-dialog').close()));
-  else dialog('Compte de paiement · démo',el('p','La configuration du compte est disponible sur le serveur de Mon intervenant.'),action('Fermer',()=>$('#ws-dialog').close()));
-}
 async function refresh() {
   const m=await api('/me');
   member=m.member;
@@ -295,15 +220,12 @@ async function refresh() {
   dashboard=d; workspace=w; notifications=n.unread || 0;
 }
 (async () => {
-  if (demo) $('#ws-demo').hidden=false;
   try {
     await refresh(); loaded=true; readHash(); render(); $('#ws-status').hidden=true; $('#ws-page').hidden=false;
   } catch (e) {
     $('#ws-status').replaceChildren(document.createTextNode(e.message + ' '));
-    if (!demo) {
-      const a=el('a','Se connecter sur Mon intervenant','ws-primary'), space=location.hash.startsWith('#provider/')?'provider':'client';
-      a.href='/?action=signin&space=' + space; $('#ws-status').append(a);
-    }
+    const a=el('a','Se connecter sur Mon intervenant','ws-primary'), space=location.hash.startsWith('#provider/')?'provider':'client';
+    a.href='/?action=signin&space=' + space; $('#ws-status').append(a);
   }
 })();
 window.addEventListener('hashchange',() => { if (loaded) { readHash(); render(); } });

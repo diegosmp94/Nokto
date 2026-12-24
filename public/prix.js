@@ -1,16 +1,11 @@
-import { createPriceSimulator, createQuoteBuilder, renderComparison, euro } from './quote-ui.js';
+import { createPriceSimulator, createQuoteBuilder, euro } from './quote-ui.js';
 import { normalizeQuote, calculateQuote } from './quote-core.js';
-import { exampleComparison } from './quote-examples.js';
 const root=document.querySelector('#pricing-content'), tools=[...document.querySelectorAll('[data-tool]')];
 const simulator=createPriceSimulator(), builder=createQuoteBuilder();
 function select(key) {
   for(const b of tools) b.setAttribute('aria-selected',String(b.dataset.tool===key));
   if(key==='simulator') root.replaceChildren(simulator);
-  else if(key==='compare') {
-    const data=exampleComparison();
-    const result=document.createElement('p');result.setAttribute('role','status');
-    root.replaceChildren(renderComparison(data,s=>{result.textContent='Simulation · formule choisie à '+euro(s.total)+'. Aucun paiement effectué.';}),result);
-  } else {
+  else {
     const button=document.createElement('button');button.type='button';button.className='button small';button.textContent='Afficher le récapitulatif';
     const out=document.createElement('pre');out.className='quote-summary';out.setAttribute('role','status');
     button.addEventListener('click',()=>{
@@ -26,4 +21,4 @@ function select(key) {
     root.replaceChildren(builder.element,button,out);
   }
 }
-tools.forEach(b=>b.addEventListener('click',()=>select(b.dataset.tool)));select(location.hash==='#compare'?'compare':'simulator');
+tools.forEach(b=>b.addEventListener('click',()=>select(b.dataset.tool)));select('simulator');

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Créez votre compte Mon intervenant pour trouver un prestataire ou proposer vos services.">
+  <meta name="theme-color" content="#fafbf8">
+  <title>Créer un compte — Mon intervenant</title>
+  <link rel="icon" href="/assets/mon-intervenant-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/base-layout.css">
+  <link rel="stylesheet" href="/market-design.css">
+  <link rel="stylesheet" href="/inscription.css">
+  <link rel="stylesheet" href="/mobile.css">
+  <script type="module" src="/inscription.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Mon intervenant, accueil"><img src="/assets/mon-intervenant-mark.svg" alt="" width="36" height="36">Mon intervenant</a>
+      <a class="button secondary small" href="/?action=signin">Déjà un compte ? Se connecter</a>
+    </div>
+  </header>
+  <main class="wrap section signup-layout">
+    <div class="signup-intro">
+      <p class="eyebrow">Rejoindre Mon intervenant</p>
+      <h1>Un compte, deux façons d’avancer.</h1>
+      <p>Recherchez des prestataires près de chez vous ou présentez vos services à de nouveaux clients.</p>
+      <ul>
+        <li>Profil particulier ou professionnel</li>
+        <li>Devis définis à la prestation</li>
+        <li>Adresse e-mail privée</li>
+      </ul>
+    </div>
+    <form id="signup-form" class="form-card stack" novalidate>
+      <h2>Créer votre compte</h2>
+      <fieldset class="signup-kind">
+        <legend>Vous êtes</legend>
+        <label><input type="radio" name="kind" value="particulier" checked> Particulier</label>
+        <label><input type="radio" name="kind" value="professionnel"> Professionnel</label>
+      </fieldset>
+      <p class="signup-hint">Un particulier peut aussi proposer ponctuellement ses services en sélectionnant des métiers.</p>
+      <label class="field"><span>Nom affiché</span><input name="name" required minlength="2" maxlength="60" autocomplete="name"></label>
+      <label class="field"><span>Ville</span><input name="city" required minlength="2" maxlength="80" autocomplete="address-level2"></label>
+      <label class="field"><span>Adresse e-mail</span><input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+      <label class="field"><span>Mot de passe</span><input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" aria-describedby="password-help"></label>
+      <p id="password-help" class="fine">12 caractères minimum.</p>
+      <label class="field"><span>Confirmer le mot de passe</span><input name="passwordConfirm" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+      <fieldset id="company-fields" class="company-fields" hidden>
+        <legend>Informations professionnelles</legend>
+        <p class="fine">La raison sociale, l’adresse professionnelle et le SIRET apparaîtront sur le profil public.</p>
+        <label class="field"><span>Raison sociale</span><input name="businessName" maxlength="120" autocomplete="organization"></label>
+        <label class="field"><span>Adresse professionnelle</span><input name="businessAddress" maxlength="200" autocomplete="street-address"></label>
+        <label class="field"><span>SIRET</span><input name="siret" inputmode="numeric" pattern="[0-9]{14}" maxlength="14" autocomplete="off" aria-describedby="siret-help"></label>
+        <p id="siret-help" class="fine">14 chiffres, sans espace.</p>
+      </fieldset>
+      <fieldset id="trades" class="signup-trades">
+        <legend>Métiers proposés <span id="trades-optional">(facultatif)</span></legend>
+        <p class="fine">Sélectionnez jusqu’à 8 métiers. Les métiers et votre ville apparaîtront sur votre profil public.</p>
+        <div id="trade-options" class="trade-options"><p>Chargement des métiers…</p></div>
+      </fieldset>
+      <p class="signup-legal">En créant un compte, vous confirmez l’exactitude des informations fournies. Consultez le <a href="/plateforme.html">fonctionnement de la plateforme</a> et la <a href="/confidentialite.html">politique de confidentialité</a>.</p>
+      <button id="signup-submit" class="button" type="submit">Créer mon compte</button>
+      <p id="signup-status" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner"><a href="/">Accueil</a><div><a href="/mentions-legales.html">Mentions légales</a><a href="/confidentialite.html">Confidentialité</a><a href="/assistance.html">Assistance</a></div></div></footer>
+</body>
+</html>
