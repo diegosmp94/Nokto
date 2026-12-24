@@ -50,7 +50,10 @@ async function initialize() {
     return;
   }
   if (purpose === 'verify') {
-    container.textContent = 'Votre adresse e-mail est vérifiée. Vous pouvez vous connecter.';
+    const kind = session.user?.user_metadata?.kind === 'professionnel' ? 'professionnel' : 'particulier';
+    container.textContent = kind === 'professionnel'
+      ? 'Votre adresse e-mail est vérifiée. Votre dossier professionnel attend maintenant la validation d’un administrateur. Vous pourrez proposer vos services après approbation.'
+      : 'Votre adresse e-mail est vérifiée. Votre compte particulier est activé ; vous pouvez vous connecter.';
     return;
   }
   showPasswordForm();

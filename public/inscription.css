@@ -4,6 +4,14 @@
 .signup-intro ul { padding-left: 20px; color: var(--muted); line-height: 1.9; }
 .signup-layout .form-card { display: grid; gap: 14px; }
 .signup-layout .form-card h2 { margin-bottom: 4px; font-size: 1.8rem; }
+.signup-choice { align-items: center; }
+.signup-choices { display: grid; gap: 14px; }
+.signup-choice-card { border: 1px solid var(--line); background: var(--surface, #fff); border-radius: 18px; padding: clamp(20px, 3vw, 30px); }
+.signup-choice-card h2 { margin: 0 0 8px; font-size: 1.5rem; }
+.signup-choice-card p:not(.eyebrow) { color: var(--muted); line-height: 1.65; }
+.signup-choice-card .button { margin-top: 8px; }
+.signup-form-layout .signup-intro { position: sticky; }
+.text-link { display: inline-block; margin-top: 14px; color: var(--ink); font-weight: 650; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .signup-kind, .company-fields, .signup-trades { border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0; min-width: 0; }
 .signup-kind legend, .company-fields legend, .signup-trades legend { color: var(--ink); font-weight: 750; padding: 0 6px; }
 .signup-kind { display: flex; flex-wrap: wrap; gap: 10px 24px; }
@@ -26,5 +34,6 @@
   .signup-layout { width: min(100% - 36px, 600px); grid-template-columns: 1fr; gap: 22px; padding-top: 34px; }
   .signup-intro { position: static; padding: 0; }
   .signup-intro h1 { font-size: 2.45rem; }
+  .signup-choice-card { border-radius: 14px; }
 }
 @media (max-width: 460px) { .trade-options { grid-template-columns: 1fr; } }

@@ -1,37 +1,19 @@
 import { api } from './api-client.js';
 
 const form = document.querySelector('#signup-form');
+if (!form) throw new Error('Formulaire d’inscription introuvable.');
 const status = document.querySelector('#signup-status');
 const submit = document.querySelector('#signup-submit');
-const company = document.querySelector('#company-fields');
 const tradeOptions = document.querySelector('#trade-options');
-const tradesFieldset = document.querySelector('#trades');
-const optionalLabel = document.querySelector('#trades-optional');
-const kindInputs = [...form.querySelectorAll('input[name="kind"]')];
+const kind = form.dataset.signupKind === 'professionnel' ? 'professionnel' : 'particulier';
 
 function showStatus(message, type = '') {
   status.className = type;
   status.textContent = message;
 }
 
-function selectedKind() {
-  return kindInputs.find(input => input.checked)?.value || 'particulier';
-}
-
-function refreshKind() {
-  const professional = selectedKind() === 'professionnel';
-  company.hidden = !professional;
-  for (const input of company.querySelectorAll('input')) {
-    input.required = professional;
-    input.disabled = !professional;
-  }
-  optionalLabel.textContent = professional ? '(obligatoire)' : '(facultatif)';
-}
-
-kindInputs.forEach(input => input.addEventListener('change', refreshKind));
-refreshKind();
-
 async function loadTrades() {
+  if (kind !== 'professionnel') return;
   try {
     const categories = await api('/categories');
     const fragment = document.createDocumentFragment();
@@ -41,9 +23,10 @@ async function loadTrades() {
       const input = document.createElement('input');
       input.type = 'checkbox'; input.name = 'trades'; input.value = category;
       input.addEventListener('change', () => {
-        const selected = tradeOptions.querySelectorAll('input:checked');
-        if (selected.length > 8) { input.checked = false; showStatus('Sélectionnez huit métiers au maximum.', 'error'); }
-        else if (status.className === 'error') showStatus('');
+        if (tradeOptions.querySelectorAll('input:checked').length > 8) {
+          input.checked = false;
+          showStatus('Sélectionnez huit métiers au maximum.', 'error');
+        } else if (status.className === 'error') showStatus('');
       });
       label.append(input, document.createTextNode(category));
       fragment.append(label);
@@ -55,20 +38,25 @@ async function loadTrades() {
   }
 }
 
-function showCreatedAccount(email, kind) {
+function showCreatedAccount(email) {
   const panel = document.createElement('section');
   panel.className = 'signup-success';
   const heading = document.createElement('h2');
-  heading.textContent = 'Compte créé';
+  heading.textContent = 'Vérifiez votre boîte e-mail';
   const message = document.createElement('p');
-  message.textContent = `Un lien de vérification a été demandé pour ${email}. Ouvrez-le pour activer votre compte.${kind === 'professionnel' ? ' Le profil professionnel sera publié après vérification des informations.' : ''}`;
+  message.textContent = kind === 'professionnel'
+    ? `Un lien de confirmation a été envoyé à ${email}. Après confirmation, votre dossier restera en attente de vérification par un administrateur. Vous ne pourrez proposer vos services qu’après approbation.`
+    : `Un lien de confirmation a été envoyé à ${email}. Ouvrez-le pour activer votre compte particulier.`;
   const resend = document.createElement('button');
   resend.type = 'button'; resend.className = 'button secondary small'; resend.textContent = 'Renvoyer le lien';
   resend.addEventListener('click', async () => {
     resend.disabled = true;
-    try { await api('/resend-verification', 'POST', { email }); showStatus('Si le compte n’est pas encore vérifié, un nouveau lien lui sera envoyé.', 'success'); }
-    catch (error) { showStatus(error.message || 'Le lien n’a pas pu être envoyé.', 'error'); }
-    finally { resend.disabled = false; }
+    try {
+      await api('/resend-verification', 'POST', { email });
+      showStatus('Si le compte n’est pas encore vérifié, un nouveau lien lui sera envoyé.', 'success');
+    } catch (error) {
+      showStatus(error.message || 'Le lien n’a pas pu être envoyé.', 'error');
+    } finally { resend.disabled = false; }
   });
   panel.append(heading, message, resend, status);
   form.replaceChildren(panel);
@@ -78,21 +66,39 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   showStatus('');
   if (!form.reportValidity()) return;
+
   const data = Object.fromEntries(new FormData(form));
-  if (data.password !== data.passwordConfirm) { showStatus('Les mots de passe ne correspondent pas.', 'error'); return; }
-  const trades = [...tradeOptions.querySelectorAll('input:checked')].map(input => input.value);
-  if (selectedKind() === 'professionnel' && trades.length === 0) { showStatus('Choisissez au moins un métier proposé.', 'error'); return; }
-  if (trades.length > 8) { showStatus('Sélectionnez huit métiers au maximum.', 'error'); return; }
+  const trades = kind === 'professionnel'
+    ? [...tradeOptions.querySelectorAll('input:checked')].map(input => input.value)
+    : [];
+  if (kind === 'professionnel' && trades.length === 0) {
+    showStatus('Choisissez au moins un métier proposé.', 'error');
+    return;
+  }
+  if (trades.length > 8) {
+    showStatus('Sélectionnez huit métiers au maximum.', 'error');
+    return;
+  }
 
   submit.disabled = true;
   try {
-    const result = await api('/register', 'POST', {
-      name: data.name.trim(), city: data.city.trim(), email: data.email.trim(), password: data.password,
-      kind: selectedKind(), businessName: data.businessName?.trim() || '',
-      businessAddress: data.businessAddress?.trim() || '', siret: data.siret?.replace(/\s/g, '') || '', trades
+    const result = await api('/register', 'POST', kind === 'professionnel' ? {
+      kind,
+      name: data.name.trim(),
+      city: data.city.trim(),
+      businessName: data.businessName.trim(),
+      businessAddress: data.businessAddress.trim(),
+      siret: data.siret.replace(/\s/g, ''),
+      trades,
+      email: data.email.trim(),
+      password: data.password,
+    } : {
+      kind,
+      email: data.email.trim(),
+      password: data.password,
     });
     if (result.member?.verified) { location.assign('/espace.html'); return; }
-    showCreatedAccount(data.email.trim(), selectedKind());
+    showCreatedAccount(data.email.trim());
   } catch (error) {
     showStatus(error.message || 'La création du compte a échoué. Réessayez.', 'error');
     submit.disabled = false;

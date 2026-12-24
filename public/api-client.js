@@ -56,15 +56,16 @@ async function request(path, method = 'GET', body) {
 export async function api(path, method = 'GET', body) {
   const route = String(path || '');
   if (route === '/register' && method === 'POST') {
-    const metadata = {
+    const kind = body?.kind === 'professionnel' ? 'professionnel' : 'particulier';
+    const metadata = kind === 'professionnel' ? {
+      kind,
       name: body?.name,
       city: body?.city,
       trades: Array.isArray(body?.trades) ? body.trades : [],
-      kind: body?.kind === 'professionnel' ? 'professionnel' : 'particulier',
       businessName: body?.businessName || '',
       businessAddress: body?.businessAddress || '',
       siret: body?.siret || ''
-    };
+    } : { kind };
     const { data, error } = await supabase.auth.signUp({
       email: body?.email,
       password: body?.password,

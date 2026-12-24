@@ -111,6 +111,13 @@ async function currentMember(req, required = true, verified = true) {
   if (verified && legalConfigured && !row.terms_at) fail(403, "Acceptez les conditions en vigueur pour continuer.");
   return { user, row };
 }
+async function currentAdmin(req) {
+  const auth = await currentMember(req, true, true);
+  const access = dataOrThrow(await db.from("admin_members").select("member_id")
+    .eq("member_id", auth.row.id).maybeSingle());
+  if (!access) fail(403, "Cette page est réservée aux administrateurs autorisés.");
+  return auth;
+}
 function isEligibleProvider(row) {
   const trades = parseArray(row.trades);
   return Boolean(row.verified_at && !row.suspended_at && trades.length &&
@@ -119,8 +126,7 @@ function isEligibleProvider(row) {
 function safeProvider(row, stats = {}) {
   return {
     id: row.id, name: row.name, city: row.city, trades: parseArray(row.trades),
-    kind: row.kind, business_name: row.business_name, business_address: row.business_address,
-    siret: row.siret, professional_status: row.professional_status,
+    kind: row.kind, business_name: row.business_name, professional_status: row.professional_status,
     reviews: stats.reviews || 0, rating: stats.rating ?? null,
   };
 }
@@ -567,13 +573,15 @@ Deno.serve(async (req) => {
     }
     if (path === "/api/profile" && req.method === "PATCH") {
       const auth = await currentMember(req, true, true), input = await bodyJson(req), categories = await categoryList();
-      const p = profileFields(input, categories), row = auth.row;
-      const changed = row.siret !== p.siret || row.business_name !== p.businessName ||
-        row.business_address !== p.businessAddress || row.kind !== p.kind;
+      const row = auth.row;
+      const p = profileFields({ ...input, kind: row.kind }, categories);
+      const changed = row.name !== p.name || row.city !== p.city || row.kind !== p.kind ||
+        row.siret !== p.siret || row.business_name !== p.businessName ||
+        row.business_address !== p.businessAddress || JSON.stringify(parseArray(row.trades)) !== JSON.stringify(p.trades);
       const update = {
         name: p.name, city: p.city, trades: JSON.stringify(p.trades), kind: p.kind,
         business_name: p.businessName, business_address: p.businessAddress, siret: p.siret,
-        ...(changed ? { professional_status: "pending" } : {}),
+        ...(row.kind === "professionnel" && changed ? { professional_status: "pending" } : {}),
       };
       const saved = dataOrThrow(await db.from("members").update(update).eq("id", row.id).select("*").single());
       return jsonResponse(200, { member: makeMember(saved, auth.user.email || "") }, origin);
@@ -608,7 +616,54 @@ Deno.serve(async (req) => {
     if (path === "/api/payment-account" && req.method === "GET") return jsonResponse(200, { enabled: false, ready: false }, origin);
     if (path === "/api/payment-account" && req.method === "POST") fail(503, "Les paiements ne sont pas encore raccordés.");
     if (/^\/api\/jobs\/[0-9a-f-]+\/checkout$/i.test(path) && req.method === "POST") fail(503, "Les paiements ne sont pas encore raccordés.");
-    if (/^\/api\/admin\//.test(path)) fail(503, "La console d’administration attend sa connexion sécurisée.");
+    if (path === "/api/admin/session" && req.method === "GET") {
+      const auth = await currentMember(req, false, true);
+      if (!auth) return jsonResponse(200, { authenticated: false, admin: false }, origin);
+      const access = dataOrThrow(await db.from("admin_members").select("member_id")
+        .eq("member_id", auth.row.id).maybeSingle());
+      return jsonResponse(200, { authenticated: true, admin: Boolean(access) }, origin);
+    }
+    if (path === "/api/admin/providers/pending" && req.method === "GET") {
+      await currentAdmin(req);
+      const items = dataOrThrow(await db.from("members")
+        .select("id,email,name,city,trades,created_at,verified_at,business_name,business_address,siret,professional_status")
+        .eq("kind", "professionnel").eq("professional_status", "pending")
+        .not("verified_at", "is", null).is("suspended_at", null)
+        .order("created_at", { ascending: true }).limit(100));
+      return jsonResponse(200, { items: items.map((item) => ({
+        id: item.id, email: item.email, name: item.name, city: item.city,
+        trades: parseArray(item.trades), created_at: item.created_at,
+        business_name: item.business_name, business_address: item.business_address,
+        siret: item.siret, professional_status: item.professional_status,
+      })) }, origin);
+    }
+    const adminDecision = path.match(/^\/api\/admin\/providers\/([0-9a-f-]+)\/decision$/i);
+    if (adminDecision && req.method === "POST") {
+      const auth = await currentAdmin(req), id = adminDecision[1];
+      if (!uuidPattern.test(id)) fail(404, "Dossier professionnel introuvable.");
+      const input = await bodyJson(req), decision = input.decision;
+      const reason = text(input.reason, 500);
+      if (!["approved", "rejected"].includes(decision)) fail(400, "Décision invalide.");
+      if (decision === "rejected" && reason.length < 10) fail(400, "Indiquez un motif de refus d’au moins 10 caractères.");
+      const provider = dataOrThrow(await db.from("members").select("id,email,name")
+        .eq("id", id).eq("kind", "professionnel").eq("professional_status", "pending")
+        .not("verified_at", "is", null).maybeSingle());
+      if (!provider) fail(409, "Ce dossier n’est plus en attente de validation.");
+      const updated = dataOrThrow(await db.from("members")
+        .update({ professional_status: decision }).eq("id", id).eq("professional_status", "pending")
+        .select("id").maybeSingle());
+      if (!updated) fail(409, "Un autre administrateur a déjà traité ce dossier.");
+      const action = decision === "approved" ? "approve-provider" : "reject-provider";
+      const auditReason = reason || "Dossier professionnel approuvé.";
+      dataOrThrow(await db.from("admin_audit").insert({
+        admin_id: auth.row.id, action, target_id: id, reason: auditReason,
+      }));
+      await notify(provider.id, decision === "approved"
+        ? "Votre dossier professionnel a été validé. Vous pouvez maintenant proposer vos services."
+        : "Votre dossier professionnel n’a pas été validé. Motif : " + reason);
+      return jsonResponse(200, { ok: true, status: decision }, origin);
+    }
+    if (/^\/api\/admin\//.test(path)) fail(404, "Ressource d’administration introuvable.");
     if (path === "/api/telemetry" && req.method === "POST") return jsonResponse(200, { ok: true }, origin);
     if (path === "/api/operations" && req.method === "GET") {
       await currentMember(req, true, true);
@@ -649,7 +704,6 @@ Deno.serve(async (req) => {
       await currentMember(req, true, true);
       fail(503, "La facturation sera activée après le raccordement des paiements.");
     }
-    if (/^\/api\/admin\//.test(path)) fail(503, "La console d’administration attend sa connexion sécurisée.");
     fail(404, "Ressource introuvable.");
   } catch (error) {
     const status = Number(error?.status) || 500;

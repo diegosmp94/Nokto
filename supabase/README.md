@@ -9,9 +9,20 @@
 
 ## Connected features
 
-Supabase Auth handles registration, email verification, login, password recovery, and sessions. The API handles profiles, provider discovery, requests, fixed-price quotes, messages, favorites, notifications, and support tickets. Professional providers stay pending until an administrator validates their profile. Requests can only be published by approved professionals.
+Supabase Auth handles registration, email verification, login, password recovery, and sessions. Particular registration asks only for an email and password. Professional registration collects the representative name, activity city, business name, business address, SIRET, and selected trades. After email confirmation, the professional stays pending until an authorized administrator approves the profile. Requests can only be published by approved professionals.
 
-Payments, invoice generation, disputes, and the admin console remain disabled until their server-side integrations are completed. The legal company details and privacy text also need to be completed before public production use.
+`/admin.html` is the protected professional review queue. It checks membership in `public.admin_members` on the server, records decisions in `admin_audit`, and notifies the account in its notification center. SIRET and full business address are returned only to this admin queue, not the public provider directory. The first administrator must be granted access after creating and verifying their account. The full admin dashboard, payments, invoice generation, and disputes remain disabled. The legal company details and privacy text also need to be completed before public production use.
+
+To grant the first administrator, replace the example address with the verified administrator account in the Supabase SQL editor:
+
+```sql
+INSERT INTO public.admin_members (member_id)
+SELECT id
+FROM public.members
+WHERE email = lower('admin@example.fr')
+  AND verified_at IS NOT NULL
+ON CONFLICT (member_id) DO NOTHING;
+```
 
 ## Auth configuration
 

@@ -156,9 +156,9 @@ Cette application est autonome. Elle ne modifie pas automatiquement le site déj
 
 ## Déploiement GitHub Pages
 
-Le workflow `.github/workflows/pages.yml` publie le contenu de `public/` sur le domaine `monintervenant.fr`. La page `/inscription.html` crée les comptes avec Supabase Auth. L’API Supabase gère les profils, l’annuaire, les demandes, les devis à la prestation, les échanges, les favoris, les notifications et l’assistance.
+Le workflow `.github/workflows/pages.yml` publie le contenu de `public/` sur le domaine `monintervenant.fr`. `/inscription.html` sépare l’inscription particulier (`/inscription-particulier.html`, e-mail et mot de passe) et l’inscription professionnelle (`/inscription-professionnel.html`, informations d’activité et métiers). Supabase Auth envoie le lien de confirmation par e-mail. Les professionnels confirmés restent en attente jusqu’à leur approbation depuis `/admin.html`.
 
-Le navigateur utilise uniquement la clé publique Supabase. Les paiements, la facturation, les litiges et la console d’administration ne sont pas raccordés ; leurs commandes publiques sont masquées. Les profils professionnels restent en attente de validation. Avant l’ouverture publique, renseigner l’identité légale de l’éditeur, finaliser les textes applicables, configurer un fournisseur SMTP et raccorder la validation des profils professionnels.
+Le navigateur utilise uniquement la clé publique Supabase. La validation des dossiers professionnels est raccordée à la table privée `admin_members`; seuls les comptes qui y sont autorisés peuvent lire les dossiers et approuver ou refuser un prestataire. L’accès du premier administrateur doit être accordé à un compte vérifié. Le tableau de bord administratif complet, les paiements, la facturation et les litiges restent désactivés. Avant l’ouverture publique, renseigner l’identité légale de l’éditeur, finaliser les textes applicables et configurer un fournisseur SMTP.
 
 GitHub Pages héberge les fichiers statiques. Les comptes et données sont gérés par Supabase ; la clé de service et les secrets restent dans l’environnement serveur Supabase.
 

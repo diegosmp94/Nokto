@@ -113,22 +113,13 @@ function profileData(data, form) {
   return { ...data, termsAccepted:data.termsAccepted === 'on', trades: new FormData(form).getAll('trades') };
 }
 function identityFields(member = {}) {
-  const kind = el('select', { name:'kind' },
-    el('option', { value:'particulier' }, 'Particulier'),
-    el('option', { value:'professionnel' }, 'Professionnel'));
-  kind.value = member.kind || 'particulier';
+  if (member.kind !== 'professionnel') return [];
   const company = el('div', { class:'stack' },
-    field('Raison sociale publique', 'businessName', { maxlength:120, value:member.businessName || '' }),
-    field('Adresse professionnelle publique', 'businessAddress', { maxlength:200, value:member.businessAddress || '' }),
-    field('SIRET public', 'siret', { maxlength:30, inputmode:'numeric', value:member.siret || '' }),
-    el('p', { class:'fine' }, 'Ces informations professionnelles seront visibles dans votre profil.'));
-  function update() {
-    const active = kind.value === 'professionnel';
-    company.hidden = !active;
-    company.querySelectorAll('input').forEach(input => { input.required = active; input.disabled = !active; });
-  }
-  kind.addEventListener('change', update); update();
-  return [el('label', { class:'field' }, el('span', {}, 'Statut'), kind), company];
+    field('Raison sociale', 'businessName', { required:true, maxlength:120, value:member.businessName || '' }),
+    field('Adresse professionnelle', 'businessAddress', { required:true, maxlength:200, value:member.businessAddress || '' }),
+    field('SIRET', 'siret', { required:true, maxlength:14, minlength:14, pattern:'[0-9]{14}', inputmode:'numeric', value:member.siret || '' }),
+    el('p', { class:'fine' }, 'Une modification de ces informations remet le dossier en attente de vérification. Le type du compte ne peut pas être modifié ici.'));
+  return [company];
 }
 function canPublish() {
   return Boolean(me?.verified && me.kind === 'professionnel' && (!settings.requireApproval || me.professionalStatus === 'approved'));
@@ -266,8 +257,7 @@ async function showProvider(providerId) {
     ];
     if(me?.id!==p.id)nodes.push(favoriteButton(p.id));
     if (p.kind === 'professionnel') {
-      nodes.push(el('p', {}, p.business_name + ' · SIRET ' + p.siret),
-        el('p', {}, p.business_address),
+      nodes.push(el('p', {}, p.business_name || 'Entreprise'),
         el('p', { class:'fine' }, p.professional_status === 'approved' ? 'Informations professionnelles vérifiées par Mon intervenant' : 'Professionnel déclaré, vérification en attente'));
     }
     if (p.reviewItems.length) {
