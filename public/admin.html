@@ -2,50 +2,11 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#fafbf8">
-  <title>Validation professionnelle — Mon intervenant</title>
-  <link rel="icon" href="/assets/mon-intervenant-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/base-layout.css">
-  <link rel="stylesheet" href="/market-design.css">
-  <link rel="stylesheet" href="/admin-validation.css">
-  <link rel="stylesheet" href="/mobile.css">
-  <script type="module" src="/admin-validation.js"></script>
+  <meta http-equiv="refresh" content="0;url=/">
+  <title>Mon intervenant</title>
+  <script>location.replace('/');</script>
 </head>
-<body>
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <a class="brand" href="/" aria-label="Mon intervenant, accueil"><img src="/assets/mon-intervenant-mark.svg" alt="" width="36" height="36">Mon intervenant</a>
-      <a class="button secondary small" href="/">Retour au site</a>
-    </div>
-  </header>
-  <main class="wrap section admin-validation">
-    <p class="eyebrow">Espace sécurisé</p>
-    <h1>Validation des professionnels</h1>
-    <p class="admin-validation-intro">Examinez les dossiers dont l’adresse e-mail a été confirmée. Seuls les comptes administrateurs autorisés peuvent consulter ou traiter ces informations.</p>
-
-    <section id="admin-gate" class="form-card admin-gate" hidden>
-      <h2 id="admin-gate-title">Connexion administrateur</h2>
-      <p id="admin-gate-copy">Connectez-vous avec un compte qui dispose des droits administrateur.</p>
-      <form id="admin-login-form" class="stack">
-        <label id="admin-email-label" class="field"><span>Adresse e-mail</span><input name="email" type="email" required maxlength="254" autocomplete="username"></label>
-        <label id="admin-password-label" class="field"><span>Mot de passe</span><input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
-        <button id="admin-login" class="button" type="submit">Se connecter</button>
-      </form>
-      <button id="admin-switch" class="button secondary small" type="button" hidden>Se déconnecter pour changer de compte</button>
-      <p id="admin-gate-status" role="status" aria-live="polite"></p>
-    </section>
-
-    <section id="admin-workspace" hidden>
-      <div class="admin-validation-toolbar">
-        <p id="admin-identity"></p>
-        <div><button id="admin-refresh" class="button secondary small" type="button">Actualiser</button> <button id="admin-logout" class="button secondary small" type="button">Se déconnecter</button></div>
-      </div>
-      <p id="admin-status" role="status" aria-live="polite"></p>
-      <div id="pending-professionals" class="pending-professionals"></div>
-    </section>
-  </main>
-  <footer class="footer"><div class="wrap footer-inner"><a href="/">Accueil</a><a href="/confidentialite.html">Confidentialité</a></div></footer>
-</body>
+<body><a href="/">Retour à l’accueil</a></body>
 </html>

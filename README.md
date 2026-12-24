@@ -156,7 +156,7 @@ Cette application est autonome. Elle ne modifie pas automatiquement le site déj
 
 ## Déploiement GitHub Pages
 
-Le workflow `.github/workflows/pages.yml` publie le contenu de `public/` sur le domaine `monintervenant.fr`. `/inscription.html` sépare l’inscription particulier (`/inscription-particulier.html`, e-mail et mot de passe) et l’inscription professionnelle (`/inscription-professionnel.html`, informations d’activité et métiers). Supabase Auth envoie le lien de confirmation par e-mail. Les professionnels confirmés restent en attente jusqu’à leur approbation depuis `/admin.html`.
+Le workflow `.github/workflows/pages.yml` publie le contenu de `public/` sur le domaine `monintervenant.fr`. `/inscription.html` sépare l’inscription particulier (`/inscription-particulier.html`, e-mail et mot de passe) et l’inscription professionnelle (`/inscription-professionnel.html`, informations d’activité et métiers). Supabase Auth envoie le lien de confirmation par e-mail. Les professionnels confirmés restent en attente jusqu’à leur approbation depuis `/admin-professionnels.html`.
 
 Le navigateur utilise uniquement la clé publique Supabase. La validation des dossiers professionnels est raccordée à la table privée `admin_members`; seuls les comptes qui y sont autorisés peuvent lire les dossiers et approuver ou refuser un prestataire. L’accès du premier administrateur doit être accordé à un compte vérifié. Le tableau de bord administratif complet, les paiements, la facturation et les litiges restent désactivés. Avant l’ouverture publique, renseigner l’identité légale de l’éditeur, finaliser les textes applicables et configurer un fournisseur SMTP.
 
