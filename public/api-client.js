@@ -1,0 +1,116 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0';
+import { supabaseConfig } from './supabase-config.js';
+
+export const supabase = createClient(supabaseConfig.url, supabaseConfig.publishableKey, {
+  auth: {
+    flowType: 'pkce',
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false
+  }
+});
+
+const accountRedirect = (mode) => `${supabaseConfig.siteOrigin}/compte.html?mode=${mode}`;
+
+function memberWithoutSession(user) {
+  const metadata = user?.user_metadata || {};
+  return {
+    id: user?.id || '',
+    email: user?.email || '',
+    name: metadata.name || '',
+    city: metadata.city || '',
+    trades: Array.isArray(metadata.trades) ? metadata.trades : [],
+    verified: Boolean(user?.email_confirmed_at),
+    kind: metadata.kind === 'professionnel' ? 'professionnel' : 'particulier',
+    businessName: metadata.businessName || '',
+    businessAddress: metadata.businessAddress || '',
+    siret: metadata.siret || '',
+    professionalStatus: metadata.kind === 'professionnel' ? 'pending' : 'approved',
+    termsAccepted: true,
+    isAdmin: false
+  };
+}
+
+async function authenticatedMember() {
+  const response = await request('/me');
+  return response.member;
+}
+
+async function request(path, method = 'GET', body) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const headers = { apikey: supabaseConfig.publishableKey };
+  if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await fetch(`${supabaseConfig.functionBase}/api${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'omit'
+  });
+  let result = {};
+  try { result = await response.json(); } catch { /* handled as a generic API error */ }
+  if (!response.ok) throw new Error(result.error || 'Une erreur est survenue.');
+  return result;
+}
+
+export async function api(path, method = 'GET', body) {
+  const route = String(path || '');
+  if (route === '/register' && method === 'POST') {
+    const metadata = {
+      name: body?.name,
+      city: body?.city,
+      trades: Array.isArray(body?.trades) ? body.trades : [],
+      kind: body?.kind === 'professionnel' ? 'professionnel' : 'particulier',
+      businessName: body?.businessName || '',
+      businessAddress: body?.businessAddress || '',
+      siret: body?.siret || ''
+    };
+    const { data, error } = await supabase.auth.signUp({
+      email: body?.email,
+      password: body?.password,
+      options: { data: metadata, emailRedirectTo: accountRedirect('verify') }
+    });
+    if (error) {
+      if (/already registered|already exists/i.test(error.message)) {
+        throw new Error('Un compte existe déjà avec cette adresse. Connectez-vous ou demandez un nouveau lien de vérification.');
+      }
+      throw new Error(error.message || 'Création du compte impossible.');
+    }
+    const member = data.session ? await authenticatedMember() : memberWithoutSession(data.user);
+    return { member };
+  }
+  if (route === '/login' && method === 'POST') {
+    const { error } = await supabase.auth.signInWithPassword({ email: body?.email, password: body?.password });
+    if (error) {
+      if (/email not confirmed/i.test(error.message)) throw new Error('Vérifiez votre adresse e-mail avant de vous connecter.');
+      throw new Error('Adresse e-mail ou mot de passe incorrect.');
+    }
+    return { member: await authenticatedMember() };
+  }
+  if (route === '/logout' && method === 'POST') {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw new Error('Déconnexion impossible.');
+    return { ok: true };
+  }
+  if (route === '/forgot' && method === 'POST') {
+    const email = String(body?.email || '').trim();
+    if (email) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: accountRedirect('recovery') });
+      if (error) throw new Error('La demande n’a pas pu être envoyée. Réessayez plus tard.');
+    }
+    return { ok: true };
+  }
+  if (route === '/resend-verification' && method === 'POST') {
+    const email = String(body?.email || '').trim();
+    if (email) {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: accountRedirect('verify') }
+      });
+      if (error) throw new Error('Le nouveau lien n’a pas pu être envoyé. Réessayez plus tard.');
+    }
+    return { ok: true };
+  }
+  return request(route, method, body);
+}

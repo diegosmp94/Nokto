@@ -1,4 +1,5 @@
 'use strict';
+import { api } from './api-client.js';
 const container = document.querySelector('#legal-content');
 function paragraph(title, value) {
   const section = document.createElement('section');
@@ -9,10 +10,7 @@ function paragraph(title, value) {
   section.append(heading, body);
   container.append(section);
 }
-fetch('/api/legal').then((response) => {
-  if (!response.ok) throw new Error('Unavailable');
-  return response.json();
-}).then((data) => {
+api('/legal').then((data) => {
   container.replaceChildren();
   if (!data.configured) {
     paragraph('Informations à compléter', 'Cette version de démonstration ne contient pas encore les informations légales validées par l’entreprise.');
@@ -28,3 +26,4 @@ fetch('/api/legal').then((response) => {
 }).catch(() => {
   container.textContent = 'Les informations sont temporairement indisponibles.';
 });
+

@@ -1,46 +1,62 @@
-'use strict';
-const params = new URLSearchParams(location.hash.slice(1));
-const purpose = params.has('verify') ? 'verify' : params.has('reset') ? 'reset' : '';
-const token = purpose ? params.get(purpose) : '';
+import { supabase } from './api-client.js';
+
+const params = new URLSearchParams(location.search);
+const purpose = params.get('mode');
+const code = params.get('code');
 history.replaceState(null, '', location.pathname);
 const container = document.querySelector('#account-action');
 const status = document.querySelector('#account-status');
-if (!purpose || !/^[a-f0-9]{64}$/.test(token || '')) {
-  container.textContent = 'Ce lien est invalide. Demandez un nouveau lien depuis votre compte.';
-} else {
+
+function showPasswordForm() {
   const form = document.createElement('form');
   form.className = 'stack';
   const heading = document.createElement('h2');
-  heading.textContent = purpose === 'verify' ? 'Confirmer mon adresse e-mail' : 'Choisir un nouveau mot de passe';
+  heading.textContent = 'Choisir un nouveau mot de passe';
   form.append(heading);
-  let password, confirmation;
-if (purpose === 'reset' || purpose === 'verify') {
-    for (const labelText of purpose === 'reset' ? ['Nouveau mot de passe', 'Confirmer le mot de passe'] : ['Mot de passe choisi à l’inscription']) {
-      const label = document.createElement('label');
-      label.textContent = labelText;
-      const input = document.createElement('input');
-      input.type = 'password'; input.required = true; input.minLength = 12; input.maxLength = 128; input.autocomplete = purpose === 'reset' ? 'new-password' : 'current-password';
-      label.append(input); form.append(label);
-      if (!password) password = input; else confirmation = input;
-    }
+  const password = document.createElement('input');
+  password.type = 'password'; password.required = true; password.minLength = 12; password.maxLength = 128; password.autocomplete = 'new-password';
+  const confirmation = document.createElement('input');
+  confirmation.type = 'password'; confirmation.required = true; confirmation.minLength = 12; confirmation.maxLength = 128; confirmation.autocomplete = 'new-password';
+  for (const [labelText, input] of [['Nouveau mot de passe', password], ['Confirmer le mot de passe', confirmation]]) {
+    const label = document.createElement('label'); label.textContent = labelText; label.append(input); form.append(label);
   }
-  const button = document.createElement('button');
-  button.className = 'button'; button.type = 'submit';
-  button.textContent = purpose === 'verify' ? 'Confirmer mon adresse' : 'Enregistrer le mot de passe';
+  const button = document.createElement('button'); button.className = 'button'; button.type = 'submit'; button.textContent = 'Enregistrer le mot de passe';
   form.append(button); container.append(form);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (confirmation && password.value !== confirmation.value) { status.textContent = 'Les mots de passe ne correspondent pas.'; return; }
+    if (password.value !== confirmation.value) { status.textContent = 'Les mots de passe ne correspondent pas.'; return; }
     button.disabled = true; status.textContent = '';
-    try {
-      const response = await fetch('/api/' + purpose, {
-        method:'POST', headers:{ 'Content-Type':'application/json' },
-        body:JSON.stringify({ token, password:password?.value })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      container.replaceChildren();
-      status.textContent = purpose === 'verify' ? 'Votre adresse e-mail est vérifiée.' : 'Votre mot de passe a été modifié. Reconnectez-vous.';
-    } catch (error) { status.textContent = error.message || 'Une erreur est survenue.'; button.disabled = false; }
+    const { error } = await supabase.auth.updateUser({ password: password.value });
+    if (error) { status.textContent = 'Le mot de passe n’a pas pu être modifié. Demandez un nouveau lien.'; button.disabled = false; return; }
+    container.replaceChildren(); status.textContent = 'Votre mot de passe a été modifié. Vous pouvez vous connecter.';
   });
 }
+
+async function initialize() {
+  if (!['verify', 'recovery'].includes(purpose)) {
+    container.textContent = 'Ce lien est invalide. Demandez un nouveau lien depuis votre compte.';
+    return;
+  }
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      container.textContent = 'Ce lien a expiré ou a déjà été utilisé. Demandez un nouveau lien depuis votre compte.';
+      return;
+    }
+  }
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) {
+    container.textContent = 'Ce lien est invalide ou expiré. Demandez un nouveau lien depuis votre compte.';
+    return;
+  }
+  if (purpose === 'verify') {
+    container.textContent = 'Votre adresse e-mail est vérifiée. Vous pouvez vous connecter.';
+    return;
+  }
+  showPasswordForm();
+}
+
+initialize().catch(() => {
+  container.textContent = 'Le lien n’a pas pu être traité. Demandez un nouveau lien depuis votre compte.';
+});
+

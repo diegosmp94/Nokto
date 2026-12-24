@@ -142,7 +142,7 @@ export async function renderOperations({page,role,root,api,member,dialog,refresh
         host.append(p);
         if(member.kind==='particulier') {
           const d=profile.profile || {}, settings=panel('Adresse de facturation',
-            'Ces informations privées servent à établir les documents relatifs à la commission de Mon intervenant.');
+            'Ces informations privées servent à établir les documents relatifs à la commission Mon intervenant.');
           const form=el('form'),name=field(form,'Nom complet','text',d.fullName || '',{required:true,minlength:3,maxlength:120}),
             address=field(form,'Adresse de facturation complète','text',d.address || '',{required:true,minlength:8,maxlength:200});
           formAction(form,'Enregistrer l’adresse',async()=>{await api('/billing/profile','POST',{fullName:name.value,address:address.value});await reload();});
@@ -159,7 +159,7 @@ export async function renderOperations({page,role,root,api,member,dialog,refresh
             exemption=field(form,'Mention légale si TVA non applicable','text',d.exemption || '',{maxlength:200}),
             discount=field(form,'Conditions d’escompte','text',d.discountTerms || '',{required:true,maxlength:160}),
             late=field(form,'Pénalités de retard','text',d.lateTerms || '',{required:true,maxlength:240}),
-            mandate=field(form,'J’autorise Mon intervenant à émettre les factures de prestations en mon nom, dans une série dédiée.','checkbox','',{checked:Boolean(d.mandateAt || d.mandate)});
+          mandate=field(form,'J’autorise Mon intervenant à émettre les factures de prestations en mon nom, dans une série dédiée.','checkbox','',{checked:Boolean(d.mandateAt || d.mandate)});
           function taxFields(){vatNumber.required=vat.value==='vat';vatNumber.disabled=vat.value!=='vat';
             exemption.required=vat.value==='exempt';exemption.disabled=vat.value!=='exempt';capital.required=legal.value.trim().toUpperCase()!=='EI';}
           vat.addEventListener('change',taxFields);legal.addEventListener('input',taxFields);taxFields();

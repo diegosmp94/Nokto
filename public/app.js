@@ -1,4 +1,5 @@
 'use strict';
+import { api as remoteApi } from './api-client.js';
 import { renderCityMap } from './discovery-map.js';
 import { parseDecimal } from './quote-core.js';
 import { createQuoteBuilder, renderComparison, renderQuoteDetail, euro } from './quote-ui.js';
@@ -18,7 +19,7 @@ let providerFilters = { category:'', city:'', q:'', rating:'0', sort:'relevance'
 let providerItems=[], favoriteIds=new Set(), mapOpen=false;
 function discoveryEvent(event) {
   if(navigator.doNotTrack==='1' || navigator.globalPrivacyControl===true)return;
-  fetch('/api/discovery/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event}),credentials:'omit',keepalive:true}).catch(()=>{});
+  remoteApi('/discovery/event','POST',{event}).catch(()=>{});
 }
 async function refreshFavorites() {
   favoriteIds=new Set();
@@ -65,13 +66,7 @@ function btn(label, action, secondary = false) {
 }
 function message(error) { status.className = 'error'; status.textContent = error.message || 'Une erreur est survenue.'; }
 async function api(path, method = 'GET', body) {
-  const response = await fetch('/api' + path, {
-    method, headers: body === undefined ? {} : { 'Content-Type':'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body)
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Une erreur est survenue.');
-  return result;
+  return remoteApi(path, method, body);
 }
 function openModal(title, ...nodes) {
   $('#modal-title').textContent = title;
@@ -170,7 +165,7 @@ function verificationPrompt() {
   openModal('Vérifier mon adresse e-mail',
     el('p', {}, 'Ouvrez le lien envoyé à votre adresse pour activer votre compte.'),
     btn('Renvoyer le lien', async () => {
-      try { await api('/resend-verification', 'POST', {}); status.textContent = 'Un nouveau lien a été envoyé.'; status.className = 'success'; }
+      try { await api('/resend-verification', 'POST', { email:me?.email }); status.textContent = 'Si cette adresse est associée à un compte non vérifié, un nouveau lien lui sera envoyé.'; status.className = 'success'; }
       catch (error) { message(error); }
     }));
 }
@@ -655,3 +650,6 @@ $('#navigation').addEventListener('click', (event) => {
   } catch (error) { $('#list-status').textContent = error.message; }
 })();
 setInterval(() => { if (!document.hidden) updateNotifications(); }, 60000);
+
+import { api as remoteApi } from './api-client.js';
+

@@ -233,11 +233,3 @@ td,th { padding:11px 10px; }
 #dispute-fields { display:grid; gap:12px; margin:12px 0; }
 #dispute-fields label { display:grid; gap:6px; }
 #dispute-fields input[type="checkbox"] { width:20px; height:20px; }
-
-.brand { white-space:nowrap; }
-.brand img { flex-shrink:0; }
-.sidebar .brand { font-size:1.25rem; letter-spacing:-.045em; gap:8px; }
-.sidebar .brand img { width:32px; height:32px; }
-@media (min-width:761px) and (max-width:1100px) {
-  .sidebar .brand { font-size:1.05rem; margin-inline:0; gap:7px; }
-}

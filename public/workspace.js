@@ -1,4 +1,5 @@
 'use strict';
+import { api as remoteApi } from './api-client.js';
 const $=s => document.querySelector(s);
 const demo=document.documentElement.dataset.mode === 'demo';
 const titles={
@@ -39,9 +40,7 @@ function link(label,actionName,params={},primary=false) {
 }
 async function api(path,method='GET',body) {
   if (demo) return window.MON_INTERVENANT_WORKSPACE_DEMO(path,method,body);
-  const r=await fetch('/api' + path,{method,credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json'},
-    body:body===undefined?undefined:JSON.stringify(body)});
-  const data=await r.json(); if (!r.ok) throw new Error(data.error || 'Une erreur est survenue.'); return data;
+  return remoteApi(path,method,body);
 }
 const money=n => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((n || 0)/100);
 const date=d => d ? new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'}).format(new Date(d)) : '—';
@@ -308,3 +307,4 @@ async function refresh() {
   }
 })();
 window.addEventListener('hashchange',() => { if (loaded) { readHash(); render(); } });
+

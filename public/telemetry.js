@@ -1,4 +1,5 @@
 'use strict';
+import { api } from './api-client.js';
 // First-party, aggregate-only measurements. No URL parameters, identifiers or message contents.
 (() => {
   if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true || !('PerformanceObserver' in window)) return;
@@ -41,9 +42,9 @@
     }
     if (Object.keys(values).length<2) return;
     sent=true;
-    fetch('/api/telemetry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values),
-      credentials:'omit',keepalive:true}).catch(()=>{});
+    api('/telemetry','POST',values).catch(()=>{});
   }
   document.addEventListener('visibilitychange',()=>{ if (document.visibilityState==='hidden') send(); });
   window.addEventListener('pagehide',send);
 })();
+

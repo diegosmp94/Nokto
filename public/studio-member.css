@@ -195,6 +195,3 @@ dialog::backdrop { background:#211b3266; }
 .ws-operation-row { border-top:1px solid var(--line); padding:12px 0; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
 .ws-operation-row p { font-size:.9rem; }
 .ws-error { color:#a13028; }
-
-.ws-brand { white-space:nowrap; font-size:1.25rem; letter-spacing:-.045em; gap:8px; }
-.ws-brand img { width:32px; height:32px; flex-shrink:0; }
