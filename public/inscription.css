@@ -1,5 +1,5 @@
 .signup-layout { width: min(1050px, calc(100% - 48px)); display: grid; grid-template-columns: .9fr 1.1fr; align-items: start; gap: clamp(32px, 7vw, 88px); }
-.signup-intro { position: sticky; top: 110px; padding-top: 18px; }
+.signup-intro { padding-top: 18px; }
 .signup-intro h1 { font-size: clamp(2.4rem, 4vw, 4rem); }
 .signup-intro ul { padding-left: 20px; color: var(--muted); line-height: 1.9; }
 .signup-layout .form-card { display: grid; gap: 14px; }
@@ -10,7 +10,7 @@
 .signup-choice-card h2 { margin: 0 0 8px; font-size: 1.5rem; }
 .signup-choice-card p:not(.eyebrow) { color: var(--muted); line-height: 1.65; }
 .signup-choice-card .button { margin-top: 8px; }
-.signup-form-layout .signup-intro { position: sticky; }
+@media (min-width: 761px) { .signup-layout .signup-intro { position: sticky; top: 110px; } }
 .text-link { display: inline-block; margin-top: 14px; color: var(--ink); font-weight: 650; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .signup-kind, .company-fields, .signup-trades { border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0; min-width: 0; }
 .signup-kind legend, .company-fields legend, .signup-trades legend { color: var(--ink); font-weight: 750; padding: 0 6px; }
