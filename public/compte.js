@@ -1,4 +1,4 @@
-import { supabase } from './api-client.js';
+import { supabase, recoveryAuth } from './api-client.js';
 
 const params = new URLSearchParams(location.search);
 const purpose = params.get('mode');
@@ -9,7 +9,7 @@ history.replaceState(null, '', location.pathname);
 const container = document.querySelector('#account-action');
 const status = document.querySelector('#account-status');
 
-function showPasswordForm(email) {
+function showPasswordForm(email, auth = supabase.auth) {
   const form = document.createElement('form');
   form.className = 'stack';
   const heading = document.createElement('h2');
@@ -33,7 +33,7 @@ function showPasswordForm(email) {
     event.preventDefault();
     if (password.value !== confirmation.value) { status.textContent = 'Les mots de passe ne correspondent pas.'; return; }
     button.disabled = true; status.textContent = '';
-    const { error } = await supabase.auth.updateUser({ password: password.value });
+    const { error } = await auth.updateUser({ password: password.value });
     if (error) { status.textContent = 'Le mot de passe n’a pas pu être modifié. Demandez un nouveau lien.'; button.disabled = false; return; }
     container.replaceChildren(); status.textContent = 'Votre mot de passe a été modifié. Vous pouvez vous connecter.';
   });
@@ -55,11 +55,12 @@ async function initialize() {
     const access_token = fragment.get('access_token');
     const refresh_token = fragment.get('refresh_token');
     if (access_token && refresh_token) {
-      const { data, error } = await supabase.auth.getUser(access_token);
+      const auth = recoveryAuth();
+      const { data, error } = await auth.getUser(access_token);
       if (!error && data?.user?.email) {
-        const result = await supabase.auth.setSession({ access_token, refresh_token });
+        const result = await auth.setSession({ access_token, refresh_token });
         if (!result.error && result.data?.session?.user?.id === data.user.id) {
-          showPasswordForm(data.user.email);
+          showPasswordForm(data.user.email, auth);
           return;
         }
       }

@@ -28,7 +28,7 @@ test('Le lien direct de récupération vérifie le compte avant de présenter le
   await runInNewContext(script, {
     URLSearchParams, location: { search: '?mode=recovery', hash: '#type=recovery&access_token=example&refresh_token=sample', pathname: '/compte.html' },
     document: { querySelector: () => panel, createElement: tag => ({ tag, append() {}, addEventListener() {} }) },
-    history: { replaceState() {} }, supabase: { auth }
+    history: { replaceState() {} }, recoveryAuth: () => auth
   });
   assert.equal(panel.form?.tag, 'form');
 });

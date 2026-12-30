@@ -115,3 +115,10 @@ export async function api(path, method = 'GET', body) {
   }
   return request(route, method, body);
 }
+
+// Keep direct email recovery separate from any account signed in on this device.
+export function recoveryAuth() {
+  return createClient(supabaseConfig.url, supabaseConfig.publishableKey, {
+    auth: { storageKey: 'mi-recovery', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  }).auth;
+}
