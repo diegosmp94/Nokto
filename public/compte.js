@@ -1,4 +1,4 @@
-import { supabase, recoveryAuth } from './api-client.js';
+import { supabase, recoveryAuth, api } from './api-client.js';
 
 const params = new URLSearchParams(location.search);
 const purpose = params.get('mode');
@@ -39,7 +39,42 @@ function showPasswordForm(email, auth = supabase.auth) {
   });
 }
 
+function requestNewLink(message) {
+  const form = document.createElement('form');
+  form.className = 'stack';
+  const label = document.createElement('label');
+  label.textContent = 'Adresse e-mail';
+  const email = document.createElement('input');
+  email.type = 'email';
+  email.autocomplete = 'email';
+  email.required = true;
+  label.append(email);
+  const submit = document.createElement('button');
+  submit.className = 'button';
+  submit.textContent = 'Demander un nouveau lien';
+  form.append(label, submit);
+  container.replaceChildren(message, form);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    status.textContent = 'Envoi en cours…';
+    try {
+      await api('/forgot', 'POST', { email: email.value.trim() });
+      container.textContent = 'Si un compte existe à cette adresse, vous recevrez un e-mail. Ouvrez uniquement le dernier lien reçu.';
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = error.message;
+      submit.disabled = false;
+    }
+  });
+}
+
 async function initialize() {
+  if (purpose === 'forgot') {
+    requestNewLink('Recevez un lien pour choisir un nouveau mot de passe.');
+    return;
+  }
   if (!['verify', 'recovery'].includes(purpose)) {
     container.textContent = 'Ce lien est invalide. Demandez un nouveau lien depuis votre compte.';
     return;
@@ -67,14 +102,13 @@ async function initialize() {
     }
   }
   if (failed || !code) {
-    container.textContent = 'Lien incomplet ou expiré. Demandez un nouveau lien depuis la page de connexion.';
+    requestNewLink(failed ? 'Ce lien est invalide, expiré ou déjà utilisé.' : 'Cette page ne contient pas de lien de réinitialisation valide.');
     return;
   }
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error || !data?.session) {
-    container.textContent = purpose === 'verify'
-      ? 'Connexion automatique impossible. Essayez de vous connecter avec votre adresse e-mail et votre mot de passe. Si nécessaire, demandez un nouveau lien.'
-      : 'Ouvrez le dernier lien dans le navigateur utilisé pour la demande ou demandez un nouveau lien.';
+    if (purpose === 'recovery') requestNewLink('Ce lien ne fonctionne pas dans ce navigateur.');
+    else container.textContent = 'Connexion automatique impossible. Essayez de vous connecter avec votre adresse e-mail et votre mot de passe. Si nécessaire, demandez un nouveau lien.';
     return;
   }
   const session = data.session;

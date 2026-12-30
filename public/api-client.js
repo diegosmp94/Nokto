@@ -96,7 +96,8 @@ export async function api(path, method = 'GET', body) {
   if (route === '/forgot' && method === 'POST') {
     const email = String(body?.email || '').trim();
     if (email) {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: accountRedirect('recovery') });
+      const { error } = await recoveryAuth().resetPasswordForEmail(email, { redirectTo: accountRedirect('recovery') });
+      if (error?.status === 429) throw new Error('Trop de demandes. Patientez avant de réessayer et vérifiez vos courriers indésirables.');
       if (error) throw new Error('La demande n’a pas pu être envoyée. Réessayez plus tard.');
     }
     return { ok: true };
@@ -119,6 +120,6 @@ export async function api(path, method = 'GET', body) {
 // Keep direct email recovery separate from any account signed in on this device.
 export function recoveryAuth() {
   return createClient(supabaseConfig.url, supabaseConfig.publishableKey, {
-    auth: { storageKey: 'mi-recovery', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    auth: { flowType: 'implicit', storageKey: 'mi-recovery', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   }).auth;
 }
