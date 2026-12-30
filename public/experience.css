@@ -86,7 +86,7 @@ body { background:#fafbf8; }
 .experience-guide { background:#192b22; color:white; padding:clamp(38px,5vw,78px) 0; scroll-margin-top:70px; }
 .guide-layout { display:grid; grid-template-columns:1fr .85fr; gap:clamp(30px,6vw,95px); align-items:center; }
 .guide-photo { margin:0; }
-.guide-photo img { width:100%; aspect-ratio:1.45; object-fit:cover; border-radius:24px; }
+.guide-photo img { display:block; width:100%; height:auto; aspect-ratio:1.45; object-fit:cover; border-radius:24px; }
 .guide-photo figcaption { margin-top:8px; font-size:.72rem; color:#c1d0c3; }
 .guide-photo a { color:inherit; }
 .guide-copy .eyebrow { color:#c5ed83; }

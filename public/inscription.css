@@ -37,3 +37,10 @@
   .signup-choice-card { border-radius: 14px; }
 }
 @media (max-width: 460px) { .trade-options { grid-template-columns: 1fr; } }
+@media (max-width: 374px) {
+  .site-header .header-inner {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-block: 10px;
+  }
+}

@@ -21,7 +21,7 @@ function showPasswordForm() {
     const label = document.createElement('label'); label.textContent = labelText; label.append(input); form.append(label);
   }
   const button = document.createElement('button'); button.className = 'button'; button.type = 'submit'; button.textContent = 'Enregistrer le mot de passe';
-  form.append(button); container.append(form);
+  form.append(button); container.replaceChildren(form);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (password.value !== confirmation.value) { status.textContent = 'Les mots de passe ne correspondent pas.'; return; }
@@ -37,19 +37,22 @@ async function initialize() {
     container.textContent = 'Ce lien est invalide. Demandez un nouveau lien depuis votre compte.';
     return;
   }
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
-      container.textContent = 'Ce lien a expiré ou a déjà été utilisé. Demandez un nouveau lien depuis votre compte.';
-      return;
-    }
-  }
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) {
-    container.textContent = 'Ce lien est invalide ou expiré. Demandez un nouveau lien depuis votre compte.';
+  if (!code) {
+    container.textContent = 'Lien incomplet ou expiré. Demandez un nouveau lien depuis la page de connexion.';
     return;
   }
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  if (error || !data?.session) {
+    container.textContent = purpose === 'verify'
+      ? 'Connexion automatique impossible. Essayez de vous connecter avec votre adresse e-mail et votre mot de passe. Si nécessaire, demandez un nouveau lien.'
+      : 'Ouvrez le dernier lien dans le navigateur utilisé pour la demande ou demandez un nouveau lien.';
+    return;
+  }
+  const session = data.session;
   if (purpose === 'verify') {
+    const next = document.querySelector('#account-next');
+    next.href = '/espace.html';
+    next.textContent = 'Accéder à mon espace';
     const kind = session.user?.user_metadata?.kind === 'professionnel' ? 'professionnel' : 'particulier';
     container.textContent = kind === 'professionnel'
       ? 'Votre adresse e-mail est vérifiée. Votre dossier professionnel attend maintenant la validation d’un administrateur. Vous pourrez proposer vos services après approbation.'
