@@ -17,3 +17,18 @@ for (const [hash, expected] of [['#access_token=example&type=signup', /Connectez
     assert.match(panel.textContent, expected);
   });
 }
+
+test('Le lien direct de récupération vérifie le compte avant de présenter le formulaire', async () => {
+  const panel = { replaceChildren(form) { this.form = form; } };
+  const user = { id: 'test', email: 'test@example.org' };
+  const auth = {
+    getUser: async token => { assert.equal(token, 'example'); return { data: { user } }; },
+    setSession: async () => ({ data: { session: { user } } })
+  };
+  await runInNewContext(script, {
+    URLSearchParams, location: { search: '?mode=recovery', hash: '#type=recovery&access_token=example&refresh_token=sample', pathname: '/compte.html' },
+    document: { querySelector: () => panel, createElement: tag => ({ tag, append() {}, addEventListener() {} }) },
+    history: { replaceState() {} }, supabase: { auth }
+  });
+  assert.equal(panel.form?.tag, 'form');
+});

@@ -9,12 +9,17 @@ history.replaceState(null, '', location.pathname);
 const container = document.querySelector('#account-action');
 const status = document.querySelector('#account-status');
 
-function showPasswordForm() {
+function showPasswordForm(email) {
   const form = document.createElement('form');
   form.className = 'stack';
   const heading = document.createElement('h2');
   heading.textContent = 'Choisir un nouveau mot de passe';
   form.append(heading);
+  if (email) {
+    const account = document.createElement('p');
+    account.textContent = 'Compte concerné : ' + email;
+    form.append(account);
+  }
   const password = document.createElement('input');
   password.type = 'password'; password.required = true; password.minLength = 12; password.maxLength = 128; password.autocomplete = 'new-password';
   const confirmation = document.createElement('input');
@@ -45,6 +50,21 @@ async function initialize() {
       : 'Connectez-vous avec votre adresse e-mail et votre mot de passe pour accéder à votre espace.';
     return;
   }
+  // Direct recovery emails carry a session in the fragment instead of a PKCE code.
+  if (!failed && !code && purpose === 'recovery' && fragment.get('type') === 'recovery') {
+    const access_token = fragment.get('access_token');
+    const refresh_token = fragment.get('refresh_token');
+    if (access_token && refresh_token) {
+      const { data, error } = await supabase.auth.getUser(access_token);
+      if (!error && data?.user?.email) {
+        const result = await supabase.auth.setSession({ access_token, refresh_token });
+        if (!result.error && result.data?.session?.user?.id === data.user.id) {
+          showPasswordForm(data.user.email);
+          return;
+        }
+      }
+    }
+  }
   if (failed || !code) {
     container.textContent = 'Lien incomplet ou expiré. Demandez un nouveau lien depuis la page de connexion.';
     return;
@@ -67,7 +87,7 @@ async function initialize() {
       : 'Votre adresse e-mail est vérifiée. Votre compte particulier est activé ; vous pouvez vous connecter.';
     return;
   }
-  showPasswordForm();
+  showPasswordForm(session.user.email);
 }
 
 initialize().catch(() => {
