@@ -30,8 +30,8 @@
         <a href="#prestataires">Prestataires</a>
         <a href="#espaces">Espaces</a>
         <a href="#fonctionnement">Fonctionnement</a>
-        <a class="button secondary small" href="/inscription.html">Créer un compte</a>
-        <button id="account-button" class="button secondary small">Se connecter</button>
+        <a class="button secondary small" data-guest hidden href="/inscription.html">Créer un compte</a>
+        <button id="account-button" hidden class="button secondary small">Se connecter</button>
         <button id="post-button" class="button small">Publier côté professionnel <span aria-hidden="true">↗</span></button>
       </nav>
     </div>
@@ -56,7 +56,8 @@
           </form>
           <div class="actions">
             <button class="button secondary" id="hero-post">Publier côté professionnel</button>
-            <a class="button" href="/inscription.html">Créer un compte</a>
+            <a class="button" data-guest hidden href="/inscription.html">Créer un compte</a>
+            <a class="button" id="hero-space" hidden href="/espace.html">Mon espace</a>
             <a class="text-link" href="#metiers">Explorer les métiers</a>
           </div>
           <p id="publishing-note" class="fine" hidden>La publication des demandes est réservée aux professionnels autorisés.</p>

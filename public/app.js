@@ -125,6 +125,10 @@ function canPublish() {
   return Boolean(me?.verified && me.kind === 'professionnel' && (!settings.requireApproval || me.professionalStatus === 'approved'));
 }
 function updateAccount() {
+  document.querySelectorAll('[data-guest]').forEach(link => { link.hidden = Boolean(me); });
+  $('#hero-space').hidden = !me?.verified || me.termsAccepted === false;
+  $('#account-button').hidden = false;
+  delete $('#account-button').dataset.retry;
   for (const id of ['#post-button','#hero-post']) $(id).hidden = Boolean(me && !canPublish());
   const note=$('#publishing-note');
   if (note) note.hidden = !me || canPublish();
@@ -513,6 +517,7 @@ function renderCategories() {
 $('#close-modal').addEventListener('click', () => { afterLogin = null; modal.close(); });
 modal.addEventListener('cancel', () => { afterLogin = null; });
 $('#account-button').addEventListener('click', () => {
+  if ($('#account-button').dataset.retry) { location.reload(); return; }
   if (me?.verified && me.termsAccepted !== false) location.assign('/espace.html');
   else if (me) dashboard(); else auth(false);
 });
@@ -577,10 +582,31 @@ $('#navigation').addEventListener('click', (event) => {
     $('#menu-toggle').setAttribute('aria-expanded', 'false'); $('#navigation').classList.remove('open');
   }
 });
+async function restoreAccount() {
+  const previous = me;
+  const current = await api('/me').catch(error => {
+    if (!me) {
+      const button = $('#account-button');
+      button.hidden = false;
+      button.textContent = 'Réessayer';
+      button.dataset.retry = 'true';
+    }
+    throw error;
+  });
+  if (me !== previous) return;
+  me = current.member;
+  updateAccount();
+}
+
+// Safari can restore the homepage from memory after a login or logout.
+window.addEventListener('pageshow', event => {
+  if (event.persisted) restoreAccount().catch(error => { $('#list-status').textContent = error.message; });
+});
+
 (async () => {
   try {
-    const [cats, current, legal, options] = await Promise.all([api('/categories'), api('/me'), api('/legal'), api('/settings')]);
-    categories = cats; me = current.member; legalConfigured = legal.configured; settings = options;
+    const [cats, legal, options] = await Promise.all([api('/categories'), api('/legal'), api('/settings'), restoreAccount()]);
+    categories = cats; legalConfigured = legal.configured; settings = options;
     renderCategories(); updateAccount(); restoreProviderSearch(); await Promise.all([loadJobs(), updateNotifications()]);
     const params=new URLSearchParams(location.search), intent=params.get('action'), id=params.get('id');
     const space=params.get('space');
