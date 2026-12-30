@@ -3,6 +3,8 @@ import { supabase } from './api-client.js';
 const params = new URLSearchParams(location.search);
 const purpose = params.get('mode');
 const code = params.get('code');
+const fragment = new URLSearchParams(location.hash.slice(1));
+const failed = params.has('error') || fragment.has('error') || params.has('error_code') || fragment.has('error_code');
 history.replaceState(null, '', location.pathname);
 const container = document.querySelector('#account-action');
 const status = document.querySelector('#account-status');
@@ -37,7 +39,13 @@ async function initialize() {
     container.textContent = 'Ce lien est invalide. Demandez un nouveau lien depuis votre compte.';
     return;
   }
-  if (!code) {
+  if (purpose === 'verify' && (failed || !code)) {
+    container.textContent = failed
+      ? 'Ce lien est invalide ou a déjà été utilisé. Essayez de vous connecter avant de demander un nouveau lien.'
+      : 'Connectez-vous avec votre adresse e-mail et votre mot de passe pour accéder à votre espace.';
+    return;
+  }
+  if (failed || !code) {
     container.textContent = 'Lien incomplet ou expiré. Demandez un nouveau lien depuis la page de connexion.';
     return;
   }
