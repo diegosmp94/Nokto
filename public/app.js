@@ -1,8 +1,9 @@
 'use strict';
 import { api as remoteApi } from './api-client.js';
+import { loadCities, cityPoint, distanceKm, matchesSearch } from './discovery-core.js';
 import { renderCityMap } from './discovery-map.js';
 import { parseDecimal } from './quote-core.js';
-import { createQuoteBuilder, renderComparison, renderQuoteDetail, euro } from './quote-ui.js';
+import { createPriceSimulator, createQuoteBuilder, renderComparison, renderQuoteDetail, euro } from './quote-ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 const modal = $('#modal');
@@ -28,14 +29,17 @@ async function refreshFavorites() {
 }
 function favoriteButton(id) {
   const b=btn(favoriteIds.has(id)?'Retirer des favoris':'Ajouter aux favoris',()=>needLogin(async()=>{
+    if(b.disabled)return;
+    b.disabled=true;
     try {
       if(!favoriteIds.size)await refreshFavorites();
       const saved=favoriteIds.has(id);
       await api('/favorites/'+id,saved?'DELETE':'POST',saved?undefined:{});
-      if(saved)favoriteIds.delete(id);else favoriteIds.add(id);
+      if(saved)favoriteIds.delete(id);else { favoriteIds.add(id); discoveryEvent('favorite_add'); }
       b.textContent=saved?'Ajouter aux favoris':'Retirer des favoris';
       if(providerFilters.favorites && saved)loadProviders();
-    } catch(e){message(e);}
+      if(!modal.open)showProvider(id);
+    } catch(e){message(e);} finally { b.disabled=false; }
   }),true);
   return b;
 }
@@ -101,7 +105,7 @@ function formWith(fields, label, action) {
   return form;
 }
 function tradeField(selected = []) {
-  const group = el('fieldset', { class:'trade-field' }, el('legend', {}, 'Mes métiers (facultatif)'),
+  const group = el('fieldset', { class:'trade-field' }, el('legend', {}, me?.kind==='professionnel'?'Mes métiers (1 à 8)':'Mes métiers (facultatif)'),
     el('p', { class:'fine' }, 'En sélectionnant un métier, votre nom affiché, votre ville et vos métiers apparaissent dans l’annuaire.'));
   for (const cat of categories) {
     const input = el('input', { type:'checkbox', name:'trades', value:cat });
@@ -123,7 +127,7 @@ function identityFields(member = {}) {
   return [company];
 }
 function canPublish() {
-  return Boolean(me?.verified && me.kind === 'professionnel' && (!settings.requireApproval || me.professionalStatus === 'approved'));
+  return Boolean(me?.verified && (me.kind === 'particulier' || me.professionalStatus === 'approved'));
 }
 function updateAccount() {
   document.querySelectorAll('[data-guest]').forEach(link => { link.hidden = Boolean(me); });
@@ -198,12 +202,12 @@ function auth() {
 }
 function postJob(category = '', provider = null) {
   if (!canPublish()) {
-    openModal('Publication réservée aux professionnels',
-      el('p', {}, 'Seuls les comptes professionnels autorisés peuvent publier une demande.'),
+    openModal('Validation nécessaire',
+      el('p', {}, 'Votre dossier professionnel doit être validé avant publication.'),
       btn('Consulter mon espace', () => location.assign('/espace.html'), true));
     return;
   }
-  const select = selectField('Métier', 'category', categories, 'Choisissez un métier');
+  const select = selectField('Métier', 'category', provider?.trades || categories, 'Choisissez un métier');
   if (category) select.querySelector('select').value = category;
   const form = formWith([
     select, field('Ville de l’intervention', 'city', { required:true, maxlength:80, value:me.city }),
@@ -236,7 +240,7 @@ function jobCard(job) {
 function providerCard(p) {
   return el('article', { class:'job-card' },
     el('div', { class:'provider-avatar' }, p.name.slice(0, 1).toUpperCase()),
-    el('h3', {}, p.name), el('p', { class:'location' }, '⌖ ' + p.city),
+    el('h3', {}, p.name), el('p', { class:'location' }, '⌖ ' + p.city + (p.distance!=null?' · '+p.distance.toLocaleString('fr-FR',{maximumFractionDigits:1})+' km':'')),
     el('p', { class:'fine' }, p.kind === 'professionnel' ? 'Professionnel' : 'Particulier occasionnel'),
     el('p', {}, p.trades.join(' · ')),
     el('p', { class:'fine' }, p.reviews ? '★ ' + Number(p.rating).toFixed(1) + '/5 · ' + p.reviews + ' avis' : 'Aucun avis pour le moment'),
@@ -250,11 +254,12 @@ async function showProvider(providerId) {
     await refreshFavorites();
     const nodes = [
       el('div', { class:'provider-avatar' }, p.name.slice(0, 1).toUpperCase()),
-      el('p', { class:'location' }, '⌖ ' + p.city),
+      el('p', { class:'location' }, '⌖ ' + p.city + (p.distance!=null?' · '+p.distance.toLocaleString('fr-FR',{maximumFractionDigits:1})+' km':'')),
       el('p', { class:'fine' }, p.kind === 'professionnel' ? 'Professionnel' : 'Particulier occasionnel'),
       el('p', {}, p.trades.join(' · ')),
       el('p', { class:'fine' }, p.reviews ? '★ ' + Number(p.rating).toFixed(1) + '/5 · ' + p.reviews + ' avis' : 'Aucun avis pour le moment')
     ];
+    if(p.presentation)nodes.push(el('h3',{},'Présentation'),el('p',{class:'preserve'},p.presentation));
     if(me?.id!==p.id)nodes.push(favoriteButton(p.id));
     if (p.kind === 'professionnel') {
       nodes.push(el('p', {}, p.business_name || 'Entreprise'),
@@ -269,7 +274,7 @@ async function showProvider(providerId) {
         ...(me?.id === p.id ? [btn('Signaler un doute sur cet avis', () => reportReview(review.public_id), true)] : [])));
     }
     if (me?.id === p.id) nodes.push(btn('Modifier mon profil', editProfile, true));
-    else if (canPublish()) nodes.push(btn('Envoyer une demande professionnelle', () => postJob(p.trades[0], p)));
+    else if (canPublish()) nodes.push(btn('Envoyer une demande privée', () => postJob(p.trades[0], p)));
     nodes.push(el('p', { class:'fine' }, el('a', { href:'/?prestataire=' + encodeURIComponent(p.id) + '#prestataires' }, 'Lien du profil')));
     openModal(p.name, ...nodes);
   } catch (error) { message(error); }
@@ -285,14 +290,19 @@ function reportReview(publicId) {
 function setProviderSearch(category, city, push = true) {
   const validCategory = categories.includes(category) ? category : '';
   providerFilters = { category:validCategory, city:city || '',
-    q:$('#provider-query').value.trim(),rating:$('#provider-rating').value,sort:$('#provider-sort').value,favorites:false };
+    radius:$('#provider-radius').value,q:$('#provider-query').value.trim(),rating:$('#provider-rating').value,sort:$('#provider-sort').value,favorites:false };
   $('#show-favorites').setAttribute('aria-pressed','false');
   if(push)discoveryEvent('search');
   for (const id of ['#hero-category', '#provider-category']) $(id).value = validCategory;
   for (const id of ['#hero-city', '#provider-city']) $(id).value = city || '';
   if (push) {
     const url = new URL(location.href);
-    for (const key of ['metier', 'ville', 'prestataire']) url.searchParams.delete(key);
+    for (const key of ['metier', 'ville', 'prestataire','action','id']) url.searchParams.delete(key);
+    for (const key of ['q','radius','rating','sort']) {
+      const value=providerFilters[key];
+      if(value && value!=='0' && value!=='relevance')url.searchParams.set(key,value);
+      else url.searchParams.delete(key);
+    }
     if (validCategory) url.searchParams.set('metier', validCategory);
     if (city) url.searchParams.set('ville', city);
     url.hash = 'prestataires';
@@ -305,17 +315,50 @@ async function loadProviders(append = false) {
   const info = $('#provider-status');
   const list = $('#provider-list'), more = $('#more-providers');
   const request = ++providerRequest;
-  if (!append) { providerOffset = 0; providerItems=[]; list.replaceChildren(); }
+  if (!append) { $('#provider-map').replaceChildren(); providerOffset = 0; providerItems=[]; list.replaceChildren(); }
   info.textContent = 'Recherche des prestataires…';
   more.disabled = true;
   try {
     const params = new URLSearchParams({ offset:String(providerOffset) });
     const { category, city } = providerFilters;
     if (category) params.set('category', category);
-    if (city) params.set('city', city);
+    if (city && !providerFilters.radius) params.set('city', city);
     for(const key of ['q','rating','sort'])if(providerFilters[key])params.set(key,providerFilters[key]);
     if(providerFilters.favorites)params.set('favorites','1');
-    const result = await api('/providers?' + params);
+    const filters = providerFilters;
+    let result;
+    if (filters.radius || filters.q) {
+      if (!append) {
+        if(filters.radius) {
+          if (!city) throw new Error('Indiquez une ville pour rechercher autour de vous.');
+          await loadCities();
+          if (!cityPoint(city)) throw new Error('Ville inconnue ou ambiguë. Précisez le département, par exemple Saint-Denis (93).');
+        }
+        params.delete('q');
+        const found=[];
+        let cursor=0;
+        while(true) {
+          if(request!==providerRequest)return;
+          params.set('offset',cursor);
+          const batch=await api('/providers?'+params);
+          for(const row of batch.items) {
+            if(filters.q && !matchesSearch([row.name,row.business_name,row.presentation,row.city,...row.trades].join(' '),filters.q))continue;
+            if(filters.radius){
+              const point=cityPoint(row.city);
+              if(!point)continue;
+              row.distance=distanceKm(cityPoint(city),point);
+              if(row.distance>Number(filters.radius))continue;
+            }
+            found.push(row);
+          }
+          cursor+=batch.items.length;
+          if(!batch.items.length || cursor>=batch.total)break;
+        }
+        if(filters.radius && filters.sort==='relevance')found.sort((a,b)=>a.distance-b.distance);
+        filters.matches=found;
+      }
+      result={items:filters.matches.slice(providerOffset,providerOffset+24),total:filters.matches.length};
+    } else result = await api('/providers?' + params);
     if (request !== providerRequest) return;
     providerItems.push(...result.items);
     list.append(...result.items.map(providerCard));
@@ -329,16 +372,26 @@ async function loadProviders(append = false) {
     if (request === providerRequest) { info.textContent = error.message; more.hidden = true; }
   } finally { if (request === providerRequest) more.disabled = false; }
 }
-async function loadJobs() {
+let jobsOffset=0, jobsRequest=0;
+$('#more-jobs').addEventListener('click',()=>loadJobs(true));
+async function loadJobs(append=false) {
+  const request = ++jobsRequest;
+  if (!append) jobsOffset=0;
+  $('#more-jobs').hidden = true;
   const list = $('#job-list'), info = $('#list-status');
   info.textContent = 'Chargement des demandes…';
   try {
     const params = new URLSearchParams();
     if ($('#filter-category').value) params.set('category', $('#filter-category').value);
     if ($('#filter-city').value.trim()) params.set('city', $('#filter-city').value.trim());
+    params.set('offset',jobsOffset);
     const jobs = await api('/jobs?' + params);
-    list.replaceChildren(...jobs.map(jobCard));
-    info.textContent = jobs.length ? '' : 'Aucune demande ouverte pour le moment. Vous pouvez publier la première.';
+    if(request!==jobsRequest)return;
+    if(!append)list.replaceChildren();
+    list.append(...jobs.map(jobCard));
+    jobsOffset+=jobs.length;
+    $('#more-jobs').hidden=jobs.length<50;
+    info.textContent = jobsOffset ? '' : 'Aucune demande ouverte pour le moment.';
   } catch (error) { info.textContent = error.message; }
 }
 async function showJob(jobId) {
@@ -354,7 +407,10 @@ async function showJob(jobId) {
     nodes.push(el('p',{class:'fine'},'Délai · '+({urgent:'Urgent',semaine:'Cette semaine',flexible:'Flexible'}[job.urgency] || 'Flexible')+
       ' · Fournitures · '+({prestataire:'Prestataire',client:'Client',a_preciser:'À préciser'}[job.materials] || 'À préciser')));
     if (job.status === 'open' && !job.own) {
-      nodes.push(btn('Proposer mes services', () => needLogin(() => offerForm(job))));
+      if (job.offerId) nodes.push(btn('Voir mon devis',()=>showQuote(job.offerId)),btn('Échanger',()=>thread(job.offerId),true));
+      else if (me?.kind==='professionnel' && me.professionalStatus!=='approved') nodes.push(el('p',{},'Votre dossier professionnel doit être validé avant de répondre.'));
+      else if (me && !me.trades.includes(job.category)) nodes.push(el('p',{},'Ajoutez ce métier à votre profil pour répondre.'),btn('Modifier mon profil',editProfile));
+      else nodes.push(btn('Proposer mes services', () => me ? needLogin(() => offerForm(job)) : needLogin(() => showJob(job.id))));
       if (me) nodes.push(btn('Signaler cette demande', () => reportForm(job), true));
     } else if (job.own) nodes.push(btn('Voir mon espace', () => { modal.close(); dashboard(); }, true));
     openModal('Détail de la demande', ...nodes);
@@ -403,11 +459,8 @@ function myJobCard(job) {
   if (job.status === 'open') actions.append(btn('Annuler', () => {
     if (confirm('Annuler cette demande ?')) perform('/jobs/' + job.id + '/cancel');
   }, true));
-  if (job.status === 'assigned' && !['paid','partially_refunded','refunded','review'].includes(job.payment_status)) actions.append(btn('Annuler le devis', () => {
-    if (confirm('Annuler ce devis avant paiement ?')) perform('/jobs/' + job.id + '/cancel');
-  }, true));
-  if (job.status === 'assigned' && ['paid','partially_refunded'].includes(job.payment_status)) actions.append(btn('Marquer terminée', () => {
-    if (confirm('Confirmer que la prestation est terminée ?')) perform('/jobs/' + job.id + '/complete');
+  if (job.status === 'assigned') actions.append(btn('Marquer terminée', () => {
+    if (confirm('Confirmer la réalisation de cette prestation ? Vous pourrez ensuite laisser un avis.')) perform('/jobs/' + job.id + '/complete');
   }));
   if (job.status === 'completed' && !job.reviewed) actions.append(btn('Évaluer', () => reviewForm(job), true));
   return el('article', { class:'job-card' }, el('span', { class:'tag' }, labels[job.status]),
@@ -432,7 +485,23 @@ async function compareQuotes(jobId) {
   openModal('Comparer les devis',el('p',{},'Chargement…'));
   try {
     const data=await api('/jobs/'+jobId+'/quotes');
-    const comparison=renderComparison(data);
+    let busy = false;
+    const accept = async choice => {
+      if (busy) return;
+      const offer = data.offers.find(o => o.id === choice.offerId);
+      const option = offer.formulas.find(f => f.id === choice.optionId);
+      if (!confirm('Accepter le devis de ' + offer.name + ' · ' + option.label + ' pour ' + euro(choice.total) + ' ? Les autres propositions seront écartées. Aucun paiement ne sera prélevé par le site.')) return;
+      busy = true;
+      try {
+        await api('/jobs/'+jobId+'/select','POST',choice);
+        await Promise.all([dashboard(false),loadJobs()]);
+        openModal('Devis accepté',el('p',{},offer.name+' · '+option.label+' · '+euro(choice.total)),
+          el('p',{},'Convenez des modalités avec le prestataire. Le règlement se fait en dehors du site.'),
+          btn('Échanger avec le prestataire',()=>thread(offer.id)));
+      } catch(error) { message(error); }
+      finally { busy = false; }
+    };
+    const comparison=renderComparison(data, data.job.status === 'open' ? accept : null);
     openModal('Comparer · '+data.job.title,comparison);
   } catch(e) { message(e); }
 }
@@ -477,26 +546,35 @@ for (const tab of document.querySelectorAll('.member-tabs [role="tab"]')) {
     selectMemberTab(tabs[next].dataset.panel, true);
   });
 }
-async function thread(offerId) {
+async function thread(offerId,offset=0) {
   try {
-    const data = await api('/offers/' + offerId + '/messages');
+    if(!modal.open)openModal('Conversation',el('p',{},'Chargement…'));
+    const data = await api('/offers/' + offerId + '/messages?offset='+offset);
     const messages = el('div', { class:'messages' });
     for (const m of data.messages) messages.append(el('div', { class:m.mine ? 'message mine' : 'message' },
       el('strong', {}, m.mine ? 'Vous' : m.name), el('p', { class:'preserve' }, m.body)));
     if (!data.messages.length) messages.append(el('p', {}, 'Aucun message pour le moment.'));
     const form = formWith([field('Votre message', 'body', { tag:'textarea', required:true, maxlength:2000, rows:3 })],
       'Envoyer', async (input) => { await api('/offers/' + offerId + '/messages', 'POST', input); await thread(offerId); });
-    openModal('Échange · ' + data.title, messages, form);
+    openModal('Échange · ' + data.title,
+      ...(data.next!=null?[btn('Messages précédents',()=>thread(offerId,data.next),true)]:[]),
+      messages, btn(offset?'Derniers messages':'Actualiser',()=>thread(offerId),true), form);
+    messages.scrollTop=messages.scrollHeight;
   } catch (error) { message(error); }
 }
 function editProfile() {
   const form = formWith([
     field('Nom affiché', 'name', { required:true, minlength:2, maxlength:60, value:me.name }),
-    field('Ville', 'city', { required:true, minlength:2, maxlength:80, value:me.city }), ...identityFields(me), tradeField(me.trades)
+    field('Ville', 'city', { required:true, minlength:2, maxlength:80, value:me.city }), ...identityFields(me), tradeField(me.trades),
+    field('Présentation publique (facultative)', 'presentation', {tag:'textarea',maxlength:800,rows:5,placeholder:'Décrivez vos services, votre expérience et votre zone d’intervention.'}),
+    el('p',{class:'fine'},'Visible sur votre fiche prestataire. Ne publiez pas de coordonnées privées.')
   ], 'Enregistrer', async (data, node) => {
-    const result = await api('/profile', 'PATCH', profileData(data, node));
-    me = { ...me, ...result.member }; modal.close(); await loadProviders();
+    const profile=profileData(data,node);
+    if(me.kind==='professionnel' && !profile.trades.length)throw new Error('Choisissez au moins un métier.');
+    const result = await api('/profile', 'PATCH', profile);
+    me = { ...me, ...result.member }; modal.close(); updateAccount(); await loadProviders();
   });
+  form.querySelector('[name=presentation]').value=me.presentation || '';
   openModal('Modifier mon profil', form);
 }
 function renderCategories() {
@@ -520,14 +598,20 @@ $('#account-button').addEventListener('click', () => {
   else if (me) dashboard(); else auth();
 });
 $('#verify-button').addEventListener('click', () => me?.verified ? termsPrompt() : verificationPrompt());
-$('#notifications-button').addEventListener('click', async () => {
+$('#notifications-button').addEventListener('click', () => showNotifications());
+async function showNotifications(offset=0) {
+  openModal('Notifications',el('p',{},'Chargement…'));
   try {
-    const data = await api('/notifications');
-    openModal('Notifications', ...(data.items.length ? data.items.map(item => el('p', {}, item.body)) : [el('p', {}, 'Aucune notification.')]));
-    await api('/notifications/read', 'POST', {});
-    $('#notifications-button').textContent = 'Notifications';
+    const data = await api('/notifications?offset='+offset);
+    openModal('Notifications', ...(data.items.length ? data.items.map(item => el('p',{},
+      el('strong',{},item.read_at?'':'Nouveau · '), date(item.created_at)+' · '+item.body)) : [el('p', {}, 'Aucune notification.')]),
+      ...(offset?[btn('Plus récentes',()=>showNotifications(offset-50),true)]:[]),
+      ...(data.next!=null?[btn('Plus anciennes',()=>showNotifications(data.next),true)]:[]));
+    const ids=data.items.filter(x=>!x.read_at).map(x=>x.id);
+    if(ids.length)await api('/notifications/read','POST',{ids});
+    await updateNotifications();
   } catch (error) { message(error); }
-});
+}
 async function updateNotifications() {
   if (!me?.verified || me.termsAccepted === false) return;
   try {
@@ -538,15 +622,16 @@ async function updateNotifications() {
 for (const id of ['#post-button', '#hero-post']) $(id).addEventListener('click', () => needLogin(() => postJob()));
 $('#filters').addEventListener('submit', (event) => { event.preventDefault(); loadJobs(); });
 $('#hero-search').addEventListener('submit', (event) => {
-  event.preventDefault(); setProviderSearch($('#hero-category').value, $('#hero-city').value.trim());
+  event.preventDefault(); $('#provider-query').value=''; $('#provider-radius').value=''; $('#provider-rating').value='0'; $('#provider-sort').value='relevance'; setProviderSearch($('#hero-category').value, $('#hero-city').value.trim());
 });
 $('#provider-search').addEventListener('submit', (event) => {
   event.preventDefault(); setProviderSearch($('#provider-category').value, $('#provider-city').value.trim());
 });
 $('#clear-provider-search').addEventListener('click', () => {
-  $('#provider-query').value='';$('#provider-rating').value='0';$('#provider-sort').value='relevance';setProviderSearch('', '');
+  $('#provider-query').value='';$('#provider-radius').value='';$('#provider-rating').value='0';$('#provider-sort').value='relevance';setProviderSearch('', '');
 });
-$('#show-map').addEventListener('click',()=>{
+$('#show-map').addEventListener('click',async()=>{
+  try { await loadCities(); } catch { /* Les villes intégrées restent disponibles. */ }
   mapOpen=!mapOpen;$('#provider-map').hidden=!mapOpen;
   $('#show-map').setAttribute('aria-expanded',String(mapOpen));
   $('#show-map').textContent=mapOpen?'Masquer la carte':'Afficher la carte';
@@ -555,12 +640,18 @@ $('#show-map').addEventListener('click',()=>{
 $('#show-favorites').addEventListener('click',()=>needLogin(async()=>{
   providerFilters={category:'',city:'',q:'',rating:'0',sort:'relevance',favorites:true};
   for(const id of ['#provider-category','#provider-city','#provider-query'])$(id).value='';
-  $('#provider-rating').value='0';$('#provider-sort').value='relevance';
+  $('#provider-radius').value='';$('#provider-rating').value='0';$('#provider-sort').value='relevance';
   $('#show-favorites').setAttribute('aria-pressed','true');await loadProviders();
 }));
 $('#more-providers').addEventListener('click', () => loadProviders(true));
 function restoreProviderSearch() {
   const params = new URLSearchParams(location.search);
+  $('#provider-query').value=(params.get('q')||'').slice(0,100);
+  for(const key of ['radius','rating','sort']){
+    const select=$('#provider-'+key);
+    select.value=params.get(key)||'';
+    if(select.selectedIndex<0)select.selectedIndex=0;
+  }
   setProviderSearch(params.get('metier') || '', (params.get('ville') || '').slice(0, 80), false);
   const id = params.get('prestataire');
   if (id && /^[a-f0-9-]{36}$/.test(id)) showProvider(id);
@@ -629,6 +720,7 @@ window.addEventListener('member-session-ready', () => {
     else if (intent === 'quote' && validId) needLogin(() => showQuote(id));
     else if (intent === 'compare' && validId) needLogin(() => compareQuotes(id));
     else if (intent === 'profile') needLogin(editProfile);
+    else if (intent === 'favorites') needLogin(() => { $('#show-favorites').click(); $('#prestataires').scrollIntoView(); });
     else if (intent === 'notifications') needLogin(() => $('#notifications-button').click());
     else if (intent === 'logout') needLogin(() => { if (confirm('Se déconnecter de votre compte ?')) $('#logout').click(); });
     else if (intent === 'activity') needLogin(async () => {

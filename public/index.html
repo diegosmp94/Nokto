@@ -33,7 +33,7 @@
         <a href="#fonctionnement">Fonctionnement</a>
         <a class="button secondary small" data-guest hidden href="/inscription.html">Créer un compte</a>
         <button id="account-button" hidden class="button secondary small">Se connecter</button>
-        <button id="post-button" class="button small">Publier côté professionnel <span aria-hidden="true">↗</span></button>
+        <button id="post-button" class="button small">Publier une demande <span aria-hidden="true">↗</span></button>
       </nav>
     </div>
   </header>
@@ -56,12 +56,12 @@
           <button class="button" type="submit">Rechercher</button>
           </form>
           <div class="actions">
-            <button class="button secondary" id="hero-post">Publier côté professionnel</button>
+            <button class="button secondary" id="hero-post">Publier une demande</button>
             <a class="button" data-guest hidden href="/inscription.html">Créer un compte</a>
             <a class="button" id="hero-space" hidden href="/espace.html">Mon espace</a>
             <a class="text-link" href="#metiers">Explorer les métiers</a>
           </div>
-          <p id="publishing-note" class="fine" hidden>La publication des demandes est réservée aux professionnels autorisés.</p>
+          <p id="publishing-note" class="fine" hidden>Votre dossier professionnel doit être validé avant publication.</p>
         </div>
       <div class="hero-photo" aria-hidden="true"><img src="/assets/intervention-cuisine.webp" alt="" width="1448" height="1086" fetchpriority="high"></div>
 
@@ -79,11 +79,13 @@
           <div><label for="provider-category">Métier</label><select id="provider-category"><option value="">Tous les métiers</option></select></div>
           <div><label for="provider-city">Ville</label><input id="provider-city" placeholder="Ex. Créteil" maxlength="80" autocomplete="address-level2"></div>
             <div><label for="provider-query">Mot-clé</label><input id="provider-query" placeholder="Ex. fuite, cuisine" maxlength="100"></div>
+          <div><label for="provider-radius">Rayon à vol d’oiseau</label><select id="provider-radius"><option value="">Ville saisie</option><option value="5">5 km</option><option value="10">10 km</option><option value="25">25 km</option><option value="50">50 km</option><option value="100">100 km</option></select></div>
           <div><label for="provider-rating">Note minimale</label><select id="provider-rating"><option value="0">Toutes</option><option value="3">3/5</option><option value="4">4/5</option><option value="4.5">4,5/5</option></select></div>
           <div><label for="provider-sort">Trier par</label><select id="provider-sort"><option value="relevance">Pertinence</option><option value="rating">Meilleure note</option><option value="reviews">Nombre d’avis</option><option value="name">Nom</option></select></div>
           <button class="button" type="submit">Rechercher</button>
           <button id="clear-provider-search" class="button secondary" type="button">Effacer</button>
         </form>
+        <p class="muted"><small>Distances estimées entre centres de communes. Pour les villes homonymes, précisez le département, par exemple Saint-Denis (93). Source — <a href="https://geo.api.gouv.fr/decoupage-administratif">API Découpage administratif</a>, Licence Ouverte 2.0.</small></p>
         <div class="discovery-actions"><button id="show-map" class="button secondary" type="button" aria-expanded="false">Afficher la carte</button>
           <button id="show-favorites" class="button secondary" type="button" aria-pressed="false">Mes favoris</button></div>
         <section id="provider-map" class="discovery-map" hidden aria-label="Carte des villes"></section>
@@ -101,7 +103,7 @@
           <button class="button secondary" type="submit">Rechercher</button>
         </form>
         <p id="list-status" role="status" aria-live="polite"></p>
-        <div id="job-list" class="job-grid"></div>
+        <div id="job-list" class="job-grid"></div><button hidden id="more-jobs" class="button secondary small">Voir plus de demandes</button>
       </div>
     </section>
     <section id="fonctionnement" class="experience-guide">
@@ -119,9 +121,9 @@
       </div>
     </section>
     <section id="espaces" class="section listings"><div class="wrap">
-      <div class="section-heading"><div><p class="eyebrow">Espaces Mon intervenant</p><h2>Choisissez votre espace</h2></div><p>Les professionnels autorisés peuvent publier des demandes. Les comptes avec des métiers renseignés peuvent aussi proposer leurs services.</p></div>
+      <div class="section-heading"><div><p class="eyebrow">Espaces Mon intervenant</p><h2>Choisissez votre espace</h2></div><p>Les particuliers et les professionnels validés peuvent publier des demandes. Les comptes avec des métiers renseignés peuvent aussi proposer leurs services.</p></div>
       <div class="role-cards">
-        <article class="role-card"><span class="tag">Demandes</span><h3>Suivre mes demandes</h3><p>Les professionnels autorisés peuvent publier et comparer les devis. Consultez aussi vos prestations terminées.</p><a class="button secondary small" href="/espace.html#client/home">Espace demandes</a></article>
+        <article class="role-card"><span class="tag">Demandes</span><h3>Suivre mes demandes</h3><p>Les particuliers et les professionnels validés peuvent publier et comparer les devis. Consultez aussi vos prestations terminées.</p><a class="button secondary small" href="/espace.html#client/home">Espace demandes</a></article>
         <article class="role-card"><span class="tag">Prestataire</span><h3>Développer mon activité</h3><p>Découvrez les demandes adaptées à vos métiers et suivez vos propositions.</p><a class="button secondary small" href="/espace.html#provider/home">Espace prestataire</a></article>
       </div>
     </div></section>

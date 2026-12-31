@@ -120,7 +120,7 @@ export function renderComparison(data,onChoose) {
       const lines=el('ul','','quote-breakdown');
       for(const l of result.lines) lines.append(el('li',lineText(l)+' = '+euro(l.total)));
       detail.append(lines,el('p','Sous-total '+euro(result.subtotal)+' · Remise '+euro(result.discount)+' · TVA '+euro(result.tax),'fine'),
-        el('p','Estimation des frais de plateforme · '+euro(result.fee),'fine'));
+        el('p','Aucun paiement ni frais de plateforme sur le site.','fine'));
       const cap=limit();
       budgetNote.textContent=cap===null || !Number.isFinite(cap)?'':result.total<=cap?'Dans votre budget':'Dépassement · '+euro(result.total-cap);
     }
@@ -137,7 +137,7 @@ export function renderComparison(data,onChoose) {
     select.addEventListener('change',()=>{renderOptions();reorder();});
     card.append(el('h3',offer.name),el('p',offer.reviewCount?'★ '+Number(offer.rating).toFixed(1)+' / 5 · '+offer.reviewCount+' avis':'Aucun avis visible','fine'),
       el('p',offer.message,'preserve'),label,extras,detail,total,budgetNote);
-    if(typeof onChoose==='function') card.append(btn('Choisir cette formule',()=>onChoose({offerId:offer.id,optionId:s.option.id,extras:[...s.extras],total:s.total}),'button small'));
+    if(typeof onChoose==='function') card.append(btn('Accepter cette formule',()=>onChoose({offerId:offer.id,optionId:s.option.id,extras:[...s.extras],total:s.total}),'button small'));
     renderOptions();list.append(card);
     s.update=updateTotal;
   }
@@ -162,7 +162,7 @@ export function renderQuoteDetail(data) {
       el('p',option.note || 'Périmètre à confirmer','fine'),
       el('p',option.days===null?'Délai à confirmer':option.days+' jour(s)','fine'),lines,
       el('p','Remise · '+euro(result.discount)+' · TVA · '+euro(result.tax),'fine'),
-      el('p','Estimation des frais de plateforme · '+euro(result.fee),'fine'),
+      el('p','Aucun paiement ni frais de plateforme sur le site.','fine'),
       el('output','Total · '+euro(result.total),'quote-total'));
     if(!chosen) for(const line of option.lines.filter(l=>l.optional)) body.append(el('p','Option disponible · '+line.label+' · '+euro(Math.round(line.quantityMilli*line.unitCents/1000))+' avant taxe et remise','fine'));
   }
@@ -182,12 +182,18 @@ export function createPriceSimulator(onApply=null) {
       const markup=number(fields.markup.input), discount=number(fields.discount.input), tax=number(fields.tax.input);
       if(markup>100000 || discount>10000 || tax>10000) throw new Error('Pourcentage hors limites.');
       const sale=Math.round(cost*(10000+markup)/10000);
+      if (!cost) {
+        estimate=null;
+        if(apply)apply.disabled=true;
+        out.replaceChildren(el('p','Indiquez vos coûts pour obtenir une estimation.'));
+        return;
+      }
       const r=calculateQuote({lines:[{id:'base',label:'Prestation',quantityMilli:1000,unitCents:sale,optional:false}],discountBps:discount,taxBps:tax});
       estimate={sale,discount,tax}; if(apply) apply.disabled=false;
       out.replaceChildren(el('strong','Total estimé · '+euro(r.total)),el('p','Coûts internes · '+euro(cost)),
         el('p','Prix avant remise · '+euro(sale)+' · Remise · '+euro(r.discount)),
-        el('p','TVA · '+euro(r.tax)+' · Frais de plateforme estimés · '+euro(r.fee)),
-        el('p','Reste avant autres charges, après coûts et commission · '+euro(r.total-r.tax-r.fee-cost)));
+        el('p','TVA · '+euro(r.tax)),
+        el('p','Reste après coûts, avant autres charges · '+euro(r.total-r.tax-cost)));
     } catch(e) { estimate=null; if(apply)apply.disabled=true; out.replaceChildren(el('p',e.message)); }
   }
   root.append(el('p','Simulation locale. Les coûts internes et la majoration restent dans ce navigateur.','fine'),grid,out);

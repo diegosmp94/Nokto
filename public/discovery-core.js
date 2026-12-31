@@ -39,8 +39,33 @@ const centres = {
   Rennes:[48.1173,-1.6778],Rouen:[49.4431,1.0993],Grenoble:[45.1885,5.7245]
 };
 const lookup=new Map(Object.entries(centres).map(([name,point])=>[normalize(name),point]));
-export function cityPoint(city) { return lookup.get(normalize(city)) || null; }
+export function cityPoint(city) { return lookup.get(cityKey(city)) ?? lookup.get(normalize(city)) ?? null; }
 export function cityMapLink(city) {
   const point=cityPoint(city);
   return point ? 'https://www.openstreetmap.org/?mlat='+point[0]+'&mlon='+point[1]+'#map=12/'+point[0]+'/'+point[1] : null;
+}
+
+let loading;
+const cityKey = value => normalize(value).replace(/[-’'()]/g,' ').replace(/\s+/g,' ').trim();
+export function indexCities(rows) {
+  const ambiguous = new Set(), byName = new Map();
+  for (const [name, dept, lat, lon] of rows) {
+    const key = cityKey(name);
+    if (byName.has(key)) ambiguous.add(key);
+    byName.set(key,[lat,lon]);
+    lookup.set(key+' '+dept.toLowerCase(),[lat,lon]);
+  }
+  for(const [key,point] of byName)lookup.set(key,ambiguous.has(key)?null:point);
+}
+export async function loadCities() {
+  loading ??= fetch('/communes.json').then(res=>res.json()).then(indexCities).catch(()=>{
+    loading=null;
+    throw new Error('Les distances sont indisponibles. Réessayez sans rayon.');
+  });
+  return loading;
+}
+export function distanceKm(a,b) {
+  const rad=Math.PI/180;
+  const h=Math.sin((b[0]-a[0])*rad/2)**2 + Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin((b[1]-a[1])*rad/2)**2;
+  return 12742*Math.asin(Math.sqrt(Math.min(1,h)));
 }

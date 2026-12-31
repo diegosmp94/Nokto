@@ -78,7 +78,7 @@ function makeMember(row, email = "") {
   return {
     id: row.id,
     ...(email ? { email } : {}),
-    name: row.name,
+    name: row.name, presentation:row.presentation,
     city: row.city,
     trades: parseArray(row.trades),
     verified: Boolean(row.verified_at),
@@ -129,7 +129,7 @@ function isEligibleProvider(row) {
 }
 function safeProvider(row, stats = {}) {
   return {
-    id: row.id, name: row.name, city: row.city, trades: parseArray(row.trades),
+    id: row.id, name: row.name, presentation:row.presentation, city: row.city, trades: parseArray(row.trades),
     kind: row.kind, business_name: row.business_name, professional_status: row.professional_status,
     reviews: stats.reviews || 0, rating: stats.rating ?? null,
   };
@@ -214,20 +214,32 @@ function profileFields(input, categories) {
     fail(400, "Indiquez la raison sociale, l’adresse professionnelle et le SIRET à 14 chiffres.");
   }
   const trades = Array.isArray(input.trades) ? [...new Set(input.trades.filter((value) => categories.includes(value)))] : [];
+  if (kind === "professionnel" && !trades.length) fail(400, "Sélectionnez au moins un métier.");
   if (trades.length > 8) fail(400, "Sélectionnez huit métiers au maximum.");
   if (name.length < 2 || city.length < 2) fail(400, "Indiquez un nom et une ville.");
   return { name, city, trades, kind, businessName: kind === "professionnel" ? businessName : "",
     businessAddress: kind === "professionnel" ? businessAddress : "", siret: kind === "professionnel" ? siret : "" };
 }
 async function getProviderRows() {
-  const rows = dataOrThrow(await db.from("members")
-    .select("id,name,city,trades,kind,business_name,business_address,siret,professional_status,verified_at,suspended_at")
-    .not("verified_at", "is", null).is("suspended_at", null).limit(1000));
-  return rows.filter(isEligibleProvider);
+  const providers = [];
+  for (let offset=0;;offset+=500) {
+    const rows = dataOrThrow(await db.from("members")
+      .select("id,name,city,trades,kind,business_name,professional_status,verified_at,suspended_at,presentation")
+      .not("verified_at","is",null).is("suspended_at",null).neq("trades","[]").order("id").range(offset,offset+499));
+    providers.push(...rows.filter(isEligibleProvider));
+    if (rows.length<500) return providers;
+  }
 }
 async function reviewStats(providerIds) {
-  if (!providerIds.length) return new Map();
-  const rows = dataOrThrow(await db.from("reviews").select("provider_id,rating").eq("hidden", 0).in("provider_id", providerIds).limit(5000));
+  const rows=[];
+  for (let i=0;i<providerIds.length;i+=75) {
+    for(let offset=0;;offset+=500) {
+      const batch=dataOrThrow(await db.from("reviews").select("provider_id,rating").eq("hidden",0)
+        .in("provider_id",providerIds.slice(i,i+75)).order("job_id").range(offset,offset+499));
+      rows.push(...batch);
+      if(batch.length<500)break;
+    }
+  }
   const stats = new Map();
   for (const row of rows) {
     const current = stats.get(row.provider_id) || { reviews: 0, sum: 0 };
@@ -243,8 +255,11 @@ async function jobById(id) {
 async function ownerNameRows(ids) {
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length) return new Map();
-  const rows = dataOrThrow(await db.from("members").select("id,name").in("id", unique));
-  return new Map(rows.map((row) => [row.id, row.name]));
+  const rows = [];
+  for (let i=0;i<unique.length;i+=75) {
+    rows.push(...dataOrThrow(await db.from("members").select("id,name").in("id", unique.slice(i,i+75))));
+  }
+  return new Map(rows.map((row) => [row.id, row.name || "Membre"]));
 }
 function publicJob(job, name, ownId = "") {
   const own = Boolean(ownId && job.owner_id === ownId), showBudget = own || Boolean(job.share_budget);
@@ -256,7 +271,7 @@ function publicJob(job, name, ownId = "") {
   };
 }
 async function createJob(input, auth) {
-  if (auth.row.kind !== "professionnel" || auth.row.professional_status !== "approved") fail(403, "La publication des demandes est réservée aux professionnels autorisés.");
+  if (auth.row.kind === "professionnel" && auth.row.professional_status !== "approved") fail(403, "Votre dossier professionnel doit être validé avant publication.");
   const categories = await categoryList();
   const category = text(input.category, 80), city = text(input.city, 80), title = text(input.title, 100), description = text(input.description, 2000);
   if (!categories.includes(category) || city.length < 2 || title.length < 5 || description.length < 20) fail(400, "Complétez la catégorie, la ville, le titre et la description.");
@@ -268,7 +283,7 @@ async function createJob(input, auth) {
   const recipientId = text(input.recipientId, 50) || null;
   if (recipientId) {
     if (!uuidPattern.test(recipientId) || recipientId === auth.row.id) fail(400, "Prestataire indisponible.");
-    if (!(await getProviderRows()).some((row) => row.id === recipientId)) fail(400, "Prestataire indisponible.");
+    if (!(await getProviderRows()).some((row) => row.id === recipientId && parseArray(row.trades).includes(category))) fail(400, "Prestataire indisponible.");
   }
   const row = dataOrThrow(await db.from("jobs").insert({
     owner_id: auth.row.id, recipient_id: recipientId, category, city, title, description, status: "open",
@@ -286,12 +301,27 @@ async function offerAccess(offerId, auth) {
   if (!job || (offer.member_id !== auth.row.id && job.owner_id !== auth.row.id)) return null;
   return { offer, job };
 }
-async function listPublicJobs(category = "", city = "") {
+function pageOffset(url) {
+  const offset = Number(url.searchParams.get("offset") || 0);
+  if (!Number.isSafeInteger(offset) || offset<0 || offset>1000000) fail(400,"Page invalide.");
+  return offset;
+}
+async function listPublicJobs(category = "", city = "", offset = 0) {
   let query = db.from("jobs").select("id,owner_id,category,city,title,description,status,created_at,budget_min_cents,budget_max_cents,share_budget,urgency,materials,recipient_id")
-    .eq("status", "open").is("recipient_id", null).order("created_at", { ascending: false }).limit(200);
+    .eq("status", "open").is("recipient_id", null).order("created_at", { ascending: false }).order("id");
   if (category) query = query.eq("category", category);
-  const jobs = dataOrThrow(await query), needle = searchText(city);
-  const filtered = needle ? jobs.filter((job) => searchText(job.city).includes(needle)) : jobs;
+  const needle = searchText(city), filtered = [];
+  let skip = offset;
+  for (let start=0; filtered.length<50; start+=200) {
+    const batch = dataOrThrow(await query.range(start,start+199));
+    for (const job of batch) {
+      if (needle && !searchText(job.city).includes(needle)) continue;
+      if (skip>0) { skip--; continue; }
+      filtered.push(job);
+      if (filtered.length===50) break;
+    }
+    if (batch.length<200) break;
+  }
   const names = await ownerNameRows(filtered.map((job) => job.owner_id));
   return filtered.slice(0, 50).map((job) => ({
     id: job.id, category: job.category, city: job.city, title: job.title, description: job.description,
@@ -369,7 +399,7 @@ async function dashboard(auth) {
         title: job?.title || "", status: job?.status || "open", selected_offer: job?.selected_offer || null,
         selected_option_id: job?.selected_option_id, selected_extras: job?.selected_extras || "[]",
         selected_price_cents: job?.selected_price_cents, owner_id: job?.owner_id, payment_status: null,
-        author_name: names.get(job?.owner_id) || "", provider_name: names.get(offer.member_id) || "", mine: offer.member_id === memberId,
+        author_name: names.get(job?.owner_id) || "", provider_name: names.get(offer.member_id) || "", mine: job?.owner_id === memberId,
       };
     }),
   };
@@ -377,7 +407,7 @@ async function dashboard(auth) {
 async function workspace(auth) {
   const row = auth.row, trades = parseArray(row.trades);
   const canOffer = Boolean(row.verified_at && !row.suspended_at && (row.kind === "particulier" || row.professional_status === "approved"));
-  const canPublish = Boolean(row.verified_at && row.kind === "professionnel" && row.professional_status === "approved");
+  const canPublish = Boolean(row.verified_at && (row.kind === "particulier" || row.professional_status === "approved"));
   let opportunities = [];
   if (canOffer && trades.length) {
     const jobs = dataOrThrow(await db.from("jobs").select("id,category,city,title,description,created_at,urgency,materials,budget_min_cents,budget_max_cents,share_budget,owner_id")
@@ -418,9 +448,33 @@ async function jobAction(req, path, auth) {
     return { ok: true };
   }
   if (job.owner_id !== auth.row.id) fail(403, "Action réservée à l’auteur.");
+  if (match[2] === "select") {
+    if (job.status !== "open" || !uuidPattern.test(input.offerId)) fail(409, "Cette demande n’est plus disponible.");
+    const offer = dataOrThrow(await db.from("offers").select("*").eq("job_id", job.id).eq("id", input.offerId).maybeSingle());
+    if (!offer) fail(404, "Devis introuvable.");
+    const option = offerFormulas(offer).find(o => o.id === input.optionId);
+    if (!option) fail(400, "Formule introuvable.");
+    const extras = input.extras ?? [];
+    const { total } = calculateQuote(option, extras);
+    if (total !== input.total) fail(409, "Le montant a changé. Rechargez le devis.");
+    const result = await db.from("jobs").update({
+      status:"assigned", selected_offer:offer.id, selected_option_id:option.id,
+      selected_extras:JSON.stringify(extras), selected_price_cents:total,
+    }).eq("id",job.id).eq("owner_id",auth.row.id).eq("status","open").select("id").maybeSingle();
+    if (result.error?.code === "P0001") fail(409, "Ce prestataire n’est plus disponible.");
+    if (!dataOrThrow(result)) fail(409, "Cette demande a déjà été traitée.");
+    return { ok:true, total };
+  }
+  if (match[2] === "complete") {
+    const saved = dataOrThrow(await db.from("jobs").update({status:"completed"})
+      .eq("id",job.id).eq("owner_id",auth.row.id).eq("status","assigned").select("id").maybeSingle());
+    if (!saved) fail(409, "Seule une prestation en cours peut être terminée.");
+    return { ok:true };
+  }
   if (match[2] === "cancel") {
-    if (job.status !== "open") fail(503, "Une demande attribuée ne peut pas être annulée tant que les paiements ne sont pas raccordés.");
-    dataOrThrow(await db.from("jobs").update({ status: "cancelled" }).eq("id", job.id).eq("status", "open"));
+    if (job.status !== "open") fail(409, "Seule une demande sans devis accepté peut être annulée ici.");
+    const saved = dataOrThrow(await db.from("jobs").update({ status:"cancelled" }).eq("id",job.id).eq("status","open").select("id").maybeSingle());
+    if (!saved) fail(409, "La demande a déjà été traitée.");
     return { ok: true };
   }
   if (match[2] === "review") {
@@ -428,10 +482,13 @@ async function jobAction(req, path, auth) {
     if (job.status !== "completed" || !job.selected_offer || !Number.isInteger(rating) || rating < 1 || rating > 5) fail(400, "Évaluation indisponible.");
     const offer = dataOrThrow(await db.from("offers").select("member_id").eq("id", job.selected_offer).maybeSingle());
     if (!offer) fail(400, "Évaluation indisponible.");
-    dataOrThrow(await db.from("reviews").insert({ job_id: job.id, reviewer_id: auth.row.id, provider_id: offer.member_id, rating, comment }));
+    const saved = await db.from("reviews").insert({ job_id: job.id, reviewer_id: auth.row.id, provider_id: offer.member_id, rating, comment });
+    if (saved.error?.code === "23505") fail(409, "Vous avez déjà évalué cette prestation.");
+    dataOrThrow(saved);
+    await notify(offer.member_id, "Nouvel avis sur votre prestation · " + job.title);
     return { ok: true };
   }
-  fail(503, "Les paiements doivent être raccordés avant cette action.");
+  fail(400, "Action inconnue.");
 }
 const consoleSections = new Map([
   ["members", ["members", "id,email,name,city,kind,business_name,verified_at,suspended_at,professional_status,created_at", ["name","email","city","business_name"]]],
@@ -516,7 +573,7 @@ Deno.serve(async (req) => {
     const providerMatch = path.match(/^\/api\/providers\/([0-9a-f-]+)$/i);
     if (providerMatch && req.method === "GET") return jsonResponse(200, await providerDetail(providerMatch[1]), origin);
     if (path === "/api/jobs" && req.method === "GET") {
-      return jsonResponse(200, await listPublicJobs(text(url.searchParams.get("category"), 80), text(url.searchParams.get("city"), 80)), origin);
+      return jsonResponse(200, await listPublicJobs(text(url.searchParams.get("category"), 80), text(url.searchParams.get("city"), 80),pageOffset(url)), origin);
     }
     if (path === "/api/jobs" && req.method === "POST") {
       rateLimit(req, "jobs", 20);
@@ -550,7 +607,9 @@ Deno.serve(async (req) => {
       }
       if (!permitted) fail(404, "Demande introuvable.");
       const names = await ownerNameRows([job.owner_id]);
-      return jsonResponse(200, publicJob(job, names.get(job.owner_id), auth?.row.id), origin);
+      const previous = auth && job.owner_id !== auth.row.id ? dataOrThrow(await db.from("offers").select("id")
+        .eq("job_id",job.id).eq("member_id",auth.row.id).maybeSingle()) : null;
+      return jsonResponse(200, {...publicJob(job, names.get(job.owner_id), auth?.row.id), offerId:previous?.id}, origin);
     }
     const offerMatch = path.match(/^\/api\/jobs\/([0-9a-f-]+)\/offers$/i);
     if (offerMatch && req.method === "POST") {
@@ -567,6 +626,7 @@ Deno.serve(async (req) => {
         job_id: job.id, member_id: auth.row.id, price: Math.round(total / 100),
         price_cents: total, message, quote_data: JSON.stringify(formulas),
       }).select("id").single();
+      if (inserted.error?.code === "P0001") fail(409, "La demande n’est plus ouverte.");
       if (inserted.error?.code === "23505") fail(409, "Vous avez déjà répondu.");
       const row = dataOrThrow(inserted);
       await notify(job.owner_id, "Nouvelle proposition pour : " + job.title);
@@ -584,7 +644,8 @@ Deno.serve(async (req) => {
     if (quoteMatch && req.method === "GET") {
       const auth = await currentMember(req, true, true), access = await offerAccess(quoteMatch[1], auth);
       if (!access) fail(404, "Devis introuvable.");
-      return jsonResponse(200, { title: access.job.title, message: access.offer.message, formulas: offerFormulas(access.offer), selected: null }, origin);
+      return jsonResponse(200, { title: access.job.title, message: access.offer.message, formulas: offerFormulas(access.offer), selected: access.job.selected_offer === access.offer.id ?
+        { optionId:access.job.selected_option_id, extras:parseArray(access.job.selected_extras) } : null }, origin);
     }
     const thread = path.match(/^\/api\/offers\/([0-9a-f-]+)\/messages$/i);
     if (thread && ["GET", "POST"].includes(req.method)) {
@@ -592,10 +653,11 @@ Deno.serve(async (req) => {
       const auth = await currentMember(req, true, true), access = await offerAccess(thread[1], auth);
       if (!access) fail(404, "Échange introuvable.");
       if (req.method === "GET") {
+        const offset = pageOffset(url);
         const messages = dataOrThrow(await db.from("messages").select("id,body,created_at,sender_id")
-          .eq("offer_id", access.offer.id).order("created_at", { ascending: true }).limit(500));
+          .eq("offer_id", access.offer.id).order("created_at", { ascending: false }).order("id").range(offset,offset+49)).reverse();
         const names = await ownerNameRows(messages.map((row) => row.sender_id));
-        return jsonResponse(200, { title: access.job.title, messages: messages.map((row) => ({
+        return jsonResponse(200, { title: access.job.title, next:messages.length===50?offset+50:null, messages: messages.map((row) => ({
           id: row.id, body: row.body, created_at: row.created_at, mine: row.sender_id === auth.row.id, name: names.get(row.sender_id) || "Membre",
         })) }, origin);
       }
@@ -645,7 +707,7 @@ Deno.serve(async (req) => {
         row.siret !== p.siret || row.business_name !== p.businessName ||
         row.business_address !== p.businessAddress || JSON.stringify(parseArray(row.trades)) !== JSON.stringify(p.trades);
       const update = {
-        name: p.name, city: p.city, trades: JSON.stringify(p.trades), kind: p.kind,
+        name: p.name, presentation:text(input.presentation ?? row.presentation,800), city: p.city, trades: JSON.stringify(p.trades), kind: p.kind,
         business_name: p.businessName, business_address: p.businessAddress, siret: p.siret,
         ...(row.kind === "professionnel" && changed ? { professional_status: "pending" } : {}),
       };
@@ -654,14 +716,19 @@ Deno.serve(async (req) => {
     }
     if (path === "/api/notifications" && req.method === "GET") {
       const auth = await currentMember(req, true, true);
+      const offset = pageOffset(url);
       const items = dataOrThrow(await db.from("notifications").select("id,body,created_at,read_at")
-        .eq("member_id", auth.row.id).order("created_at", { ascending: false }).limit(50));
-      return jsonResponse(200, { items, unread: items.filter((row) => !row.read_at).length }, origin);
+        .eq("member_id", auth.row.id).order("created_at", { ascending:false }).order("id").range(offset,offset+50));
+      const count = await db.from("notifications").select("id",{count:"exact",head:true}).eq("member_id",auth.row.id).is("read_at",null);
+      dataOrThrow(count);
+      return jsonResponse(200, { items:items.slice(0,50), unread:count.count, next:items.length>50?offset+50:null }, origin);
     }
     if (path === "/api/notifications/read" && req.method === "POST") {
-      const auth = await currentMember(req, true, true);
-      dataOrThrow(await db.from("notifications").update({ read_at: now() }).eq("member_id", auth.row.id).is("read_at", null));
-      return jsonResponse(200, { ok: true }, origin);
+      const auth = await currentMember(req,true,true), {ids} = await bodyJson(req);
+      if (Array.isArray(ids) && ids.length && ids.length<=50 && ids.every(id=>uuidPattern.test(id))) {
+        dataOrThrow(await db.from("notifications").update({read_at:now()}).eq("member_id",auth.row.id).in("id",ids).is("read_at",null));
+      }
+      return jsonResponse(200,{ok:true},origin);
     }
     if (path === "/api/support" && req.method === "POST") {
       rateLimit(req, "support", 10);
@@ -734,10 +801,10 @@ Deno.serve(async (req) => {
     }
     if (path === "/api/history" && req.method === "GET") {
       const auth = await currentMember(req, true, true);
-      const jobs = dataOrThrow(await db.from("jobs").select("id,title,status,created_at")
-        .or("owner_id.eq." + auth.row.id + ",recipient_id.eq." + auth.row.id)
-        .order("created_at", { ascending: false }).limit(100));
-      return jsonResponse(200, { items: jobs.map((job) => ({ kind: "demande", ...job })), next: null }, origin);
+      const offset = pageOffset(url), kind = url.searchParams.get("kind") || "";
+      if (!["","demande","devis"].includes(kind)) fail(400,"Filtre inconnu.");
+      const items = dataOrThrow(await db.rpc("mi_history",{p_member:auth.row.id,p_kind:kind,p_offset:offset}));
+      return jsonResponse(200,{items:items.slice(0,50),next:items.length>50?offset+50:null},origin);
     }
     if (path === "/api/calendar" && req.method === "GET") {
       const auth = await currentMember(req, true, true);

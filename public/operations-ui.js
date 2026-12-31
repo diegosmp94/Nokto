@@ -85,9 +85,9 @@ export async function renderOperations({page,role,root,api,member,dialog,refresh
   async function fill() {
     try {
       if(page==='history') {
-        const panelHistory=panel('Historique des activités','Demandes, devis et documents associés à votre compte.');
+        const panelHistory=panel('Historique des activités','Demandes et devis associés à votre compte.');
         const label=el('label','Type'),filter=el('select'),list=el('div');let offset=0;
-        for(const [v,t] of [['','Tout'],['demande','Demandes'],['devis','Devis'],['document','Documents']]) {
+        for(const [v,t] of [['','Tout'],['demande','Demandes'],['devis','Devis']]) {
           const o=el('option',t);o.value=v;filter.append(o);
         }
         label.append(filter);panelHistory.append(label,list);host.append(panelHistory);
@@ -100,7 +100,7 @@ export async function renderOperations({page,role,root,api,member,dialog,refresh
             if(item.kind==='document' && !demo) {
               const a=el('a','Télécharger le PDF','ws-outline');a.href='/api/billing/documents/'+item.id;actions.push(a);
             }
-            list.append(row(item.title,item.kind+' · '+item.status+' · '+when(item.created_at),actions));
+            list.append(row(item.title,item.kind+' · '+({open:'En cours',assigned:'Attribué',completed:'Terminé',cancelled:'Annulé',hidden:'Masqué',declined:'Non retenu'}[item.status]||item.status)+' · '+when(item.created_at),actions));
           }
           if(offset)list.append(button('Page précédente',()=>{offset=Math.max(0,offset-50);update();}));
           if(data.next!==null)list.append(button('Page suivante',()=>{offset=data.next;update();}));

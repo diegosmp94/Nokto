@@ -71,6 +71,11 @@ function card(title,tag,detail,buttons=[]) {
 function jobCard(j) {
   return card(j.title,statuses[j.status] || j.category,j.category + ' · ' + j.city + ' · ' + date(j.created_at),
     [link('Suivre la demande','activity',{tab:'jobs'}),...(j.status==='open'?[link('Comparer les devis','compare',{id:j.id})]:[]),
+      ...(j.status==='assigned' ? [action('Marquer terminée',async()=>{
+        if (!confirm('Confirmer la réalisation de la prestation ?')) return;
+        try { await api('/jobs/'+j.id+'/complete','POST',{}); await refresh(); render(); }
+        catch(e){dialog('Prestation',el('p',e.message));}
+      },true)] : []),
       ...(j.status==='completed' && !j.reviewed ? [action('Évaluer la prestation',()=>reviewJob(j),true)] : [])]);
 }
 function reviewJob(job) {
@@ -128,8 +133,8 @@ function offerCard(o) {
   const who=o.mine ? 'Prestataire : ' + o.provider_name : 'Demandeur : ' + o.author_name;
   const selected=o.selected_offer===o.id;
   const price=selected ? (o.selected_price_cents ?? o.price_cents) : o.price_cents;
-  return card(o.title,statuses[o.status] || 'Proposition',who + ' · ' + (o.has_quote && !selected ? 'Première formule · ' : '') + money(price),[
-    link('Détail du devis','quote',{id:o.id}),link('Échanger','offer',{id:o.id}),...(o.mine ? [link('Gérer le devis','activity',{tab:'offers'},true)] : [])]);
+  return card(o.title,o.selected_offer && !selected ? 'Non retenue' : selected && o.status==='assigned' ? 'Devis accepté' : statuses[o.status] || 'Proposition',who + ' · ' + (o.has_quote && !selected ? 'Première formule · ' : '') + money(price),[
+    link('Détail du devis','quote',{id:o.id}),link('Échanger','offer',{id:o.id}),...(o.mine && o.status==='open' ? [link('Comparer et choisir','compare',{id:o.job_id},true)] : [])]);
 }
 function render() {
   if (!loaded) return;
@@ -140,14 +145,14 @@ function render() {
     if (key===page) b.setAttribute('aria-current','page');
     b.addEventListener('click',() => go(role,key)); nav.append(b);
   }
-  $('#ws-name').textContent=member.name; $('#ws-city').textContent=member.city;
-  $('#ws-avatar').textContent=member.name.slice(0,1).toUpperCase();
+  $('#ws-name').textContent=member.name || 'Mon compte'; $('#ws-city').textContent=member.city;
+  $('#ws-avatar').textContent=(member.name || 'M').slice(0,1).toUpperCase();
   $('#ws-crumb').textContent=(role==='client'?'Demandes':'Prestataire') + ' / ' + titles[role][page];
   const root=$('#ws-page'); root.replaceChildren();
   const heading=el('div','','ws-heading'), text=el('div');
   text.append(el('p',role==='client'?'Espace demandes':'Espace prestataire','ws-kicker'),
-    el('h1',page==='home' ? 'Bonjour ' + member.name : titles[role][page]));
-  heading.append(text); root.append(heading);
+    el('h1',page==='home' ? member.name ? 'Bonjour ' + member.name : 'Bienvenue' : titles[role][page]));
+  heading.append(text); if(role==='client')heading.append(link('Mes favoris','favorites')); root.append(heading);
   const offers=dashboard.offers.filter(o => role==='client' ? o.mine : !o.mine);
   if (page==='home') {
     const hero=el('section','','ws-hero'), intro=el('div');
@@ -188,8 +193,9 @@ function render() {
       .catch(e=>root.append(el('p',e.message,'ws-error')));
   } else if (page==='profile') {
     const panel=el('section','','ws-panel');
-    panel.append(el('h2',member.name),el('p',member.city + ' · ' + member.kind,'ws-muted'),
+    panel.append(el('h2',member.name || 'Mon compte'),el('p',[member.city,member.kind].filter(Boolean).join(' · '),'ws-muted'),
       el('p','Métiers : ' + (member.trades.join(', ') || 'Aucun métier renseigné'),'ws-muted'));
+    if(member.presentation)panel.append(el('p',member.presentation));
     const actions=el('div','','ws-actions'); actions.append(link('Modifier mon profil','profile',{},true),
       link('Notifications' + (notifications === null ? ' (indisponibles)' : notifications?' ('+notifications+')':''),'notifications'),
       link('Déconnexion','logout'));

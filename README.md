@@ -32,9 +32,9 @@ ON CONFLICT (member_id) DO NOTHING;
 
 ## Fonctions actuellement raccordées
 
-- Annuaire et recherche par métier ou ville, profils publics et favoris.
+- Annuaire et recherche par métier ou ville, profils publics et favoris. Le rayon est calculé à vol d’oiseau entre centres de communes. Le fichier communes.json reprend les noms, départements et coordonnées de [l’API Découpage administratif](https://geo.api.gouv.fr/communes?fields=nom,centre,codeDepartement,population&format=json) sous Licence Ouverte 2.0.
 - Authentification Supabase, confirmation d’adresse e-mail, connexion et récupération du mot de passe.
-- Espaces membres, demandes réservées aux professionnels approuvés, devis à la prestation, messagerie, notifications et assistance.
+- Espaces membres, demandes ouvertes aux particuliers confirmés et aux professionnels approuvés, comparaison et acceptation des devis sans paiement, historique et avis, messagerie, notifications et assistance.
 - Validation admin des dossiers professionnels.
 
 Les paiements Stripe, la commission facturée, la réservation, la facturation et les remboursements ne sont pas activés.
