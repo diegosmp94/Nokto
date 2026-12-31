@@ -1,6 +1,6 @@
 .pricing-tabs,.quote-fields,.quote-line { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
 .pricing-tabs { margin:20px 0; }
-.pricing-tabs [aria-selected="true"] { background:var(--purple); color:white; }
+.pricing-tabs [aria-pressed="true"] { background:var(--purple); color:white; }
 .pricing-panel,.quote-formula,.quote-offer { border:1px solid var(--line); background:white; padding:16px; border-radius:16px; min-width:0; }
 .quote-builder,.quote-formulas,.quote-lines,.quote-offers,.quote-extras { display:grid; gap:12px; }
 .quote-fields .field,.quote-line .field { flex:1 1 130px; min-width:0; }

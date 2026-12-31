@@ -3,7 +3,7 @@ import { normalizeQuote, calculateQuote } from './quote-core.js';
 const root=document.querySelector('#pricing-content'), tools=[...document.querySelectorAll('[data-tool]')];
 const simulator=createPriceSimulator(), builder=createQuoteBuilder();
 function select(key) {
-  for(const b of tools) b.setAttribute('aria-selected',String(b.dataset.tool===key));
+  for(const b of tools) b.setAttribute('aria-pressed',String(b.dataset.tool===key));
   if(key==='simulator') root.replaceChildren(simulator);
   else {
     const button=document.createElement('button');button.type='button';button.className='button small';button.textContent='Afficher le récapitulatif';

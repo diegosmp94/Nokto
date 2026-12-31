@@ -654,10 +654,11 @@ Deno.serve(async (req) => {
       if (!access) fail(404, "Échange introuvable.");
       if (req.method === "GET") {
         const offset = pageOffset(url);
-        const messages = dataOrThrow(await db.from("messages").select("id,body,created_at,sender_id")
-          .eq("offer_id", access.offer.id).order("created_at", { ascending: false }).order("id").range(offset,offset+49)).reverse();
+        const batch = dataOrThrow(await db.from("messages").select("id,body,created_at,sender_id")
+          .eq("offer_id", access.offer.id).order("created_at", { ascending: false }).order("id").range(offset,offset+50));
+        const messages = batch.slice(0,50).reverse();
         const names = await ownerNameRows(messages.map((row) => row.sender_id));
-        return jsonResponse(200, { title: access.job.title, next:messages.length===50?offset+50:null, messages: messages.map((row) => ({
+        return jsonResponse(200, { title: access.job.title, next:batch.length>50?offset+50:null, messages: messages.map((row) => ({
           id: row.id, body: row.body, created_at: row.created_at, mine: row.sender_id === auth.row.id, name: names.get(row.sender_id) || "Membre",
         })) }, origin);
       }

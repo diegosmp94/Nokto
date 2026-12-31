@@ -75,3 +75,55 @@ test('Recherche autour de Paris, mots-clés et communes homonymes',()=>{
   assert.ok(cityPoint('Saint-Denis (93)'));
   assert.ok(matchesSearch('Plomberie','fuite'));
 });
+
+test('Pagination de 1001 profils, 501 messages et 51 notifications',async()=>{
+  const rows=n=>Array.from({length:n},(_,i)=>({id:'10000000-0000-4000-8000-'+String(i).padStart(12,'0'),created_at:i}));
+  const members=rows(1001).map(x=>({...x,verified_at:true,trades:'["Plomberie"]',kind:'particulier'}));
+  const messages=rows(501).map(x=>({...x,offer_id:offerId,sender_id:'client'}));
+  const notifications=rows(51).map(x=>({...x,read_at:null,member_id:'client'}));
+  notifications.push({id:jobId,member_id:'other',read_at:null});
+  const db={from(table){
+    let data=[...({members,messages,notifications})[table]], patch;
+    return {
+      select(){return this;},not(){return this;},neq(){return this;},
+      update(value){patch=value;return this;},
+      eq(k,v){data=data.filter(x=>x[k]===v);return this;},
+      is(k,v){data=data.filter(x=>x[k]==v);return this;},
+      in(k,list){data=data.filter(x=>list.includes(x[k]));return this;},
+      order(k,opt){if(k==='created_at' && opt?.ascending===false)data.reverse();return this;},
+      range(a,b){return {data:data.slice(a,b+1)};},
+      then(done){if(patch)data.forEach(x=>Object.assign(x,patch));done({data,count:data.length});}
+    };
+  }};
+  let handler;
+  const ctx={createClient:()=>db,URL,Response,Headers,TextDecoder,console,Deno:{serve(fn){handler=fn;},env:{get:()=> 'test'}}};
+  runInNewContext(source,ctx);
+  ctx.currentMember=async()=>({row:{id:'client'}});
+  ctx.offerAccess=async()=>({offer:{id:offerId},job:{title:'Test'}});
+  ctx.ownerNameRows=async()=>new Map();
+  const api=async(path,body)=>{
+    const response=await handler(new Request('https://example.org/api/'+path,body?{method:'POST',body:JSON.stringify(body)}:{}));
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  assert.equal((await ctx.getProviderRows()).length,1001);
+  const thread=offset=>api('offers/'+offerId+'/messages?offset='+offset);
+  const all=[];
+  for(let offset=0;offset!==null;){
+    const page=await thread(offset);
+    all.unshift(...page.messages.map(x=>x.id));
+    offset=page.next;
+  }
+  assert.deepEqual(all,messages.map(x=>x.id));
+  messages.pop();
+  assert.equal((await thread(450)).next,null);
+  const first=await api('notifications');
+  assert.equal(first.unread,51);
+  assert.equal(first.items.length,50);
+  await api('notifications/read',{ids:first.items.map(x=>x.id)});
+  const last=await api('notifications?offset='+first.next);
+  assert.equal(last.unread,1);
+  assert.equal(last.items.length,1);
+  await api('notifications/read',{ids:[jobId]});
+  assert.equal(notifications.at(-1).read_at,null);
+});

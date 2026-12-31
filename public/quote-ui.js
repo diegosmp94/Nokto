@@ -198,5 +198,8 @@ export function createPriceSimulator(onApply=null) {
   }
   root.append(el('p','Simulation locale. Les coûts internes et la majoration restent dans ce navigateur.','fine'),grid,out);
   if(apply)root.append(apply);
-  root.addEventListener('input',update);update();return root;
+  if(apply)apply.disabled=true;
+  out.setAttribute('role','status');
+  out.textContent='Saisissez vos coûts pour obtenir une estimation.';
+  root.addEventListener('input',update);return root;
 }

@@ -558,7 +558,7 @@ async function thread(offerId,offset=0) {
       'Envoyer', async (input) => { await api('/offers/' + offerId + '/messages', 'POST', input); await thread(offerId); });
     openModal('Échange · ' + data.title,
       ...(data.next!=null?[btn('Messages précédents',()=>thread(offerId,data.next),true)]:[]),
-      messages, btn(offset?'Derniers messages':'Actualiser',()=>thread(offerId),true), form);
+      messages, ...(offset>50?[btn('Messages plus récents',()=>thread(offerId,offset-50),true)]:[]), btn(offset?'Derniers messages':'Actualiser',()=>thread(offerId),true), form);
     messages.scrollTop=messages.scrollHeight;
   } catch (error) { message(error); }
 }

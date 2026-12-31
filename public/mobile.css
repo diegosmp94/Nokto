@@ -115,3 +115,19 @@
   .list-toolbar { align-items:stretch; }
   .list-toolbar input,.list-toolbar select { width:100%; flex:1 1 100%; }
 }
+
+/* Le menu complet doit tenir même avec les deux actions visiteur. */
+@media (min-width:1121px) {
+  .header-inner:has(#navigation) { width:min(1440px,calc(100% - 48px)); flex-wrap:wrap; gap:12px; }
+  .header-inner #navigation { gap:clamp(10px,1vw,18px); flex-wrap:wrap; }
+}
+@media (min-width:1121px) and (max-width:1340px) {
+  #menu-toggle { display:block; min-height:44px; padding:8px 16px; }
+  .header-inner #navigation { display:none; }
+  .header-inner #navigation.open { display:flex; width:100%; padding-bottom:12px; }
+}
+@media (max-width:480px) {
+  .header-inner:not(:has(.menu-toggle)) { flex-wrap:wrap; height:auto; padding-block:8px; }
+  .header-inner:not(:has(.menu-toggle)) > .button { flex:auto; white-space:normal; }
+  .header-inner .brand { min-width:0; font-size:clamp(1rem,5vw,1.3rem); }
+}
