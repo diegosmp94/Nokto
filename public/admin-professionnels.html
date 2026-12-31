@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#fafbf8">
-  <title>Validation professionnelle — Mon intervenant</title>
+  <title>Administration — Mon intervenant</title>
   <link rel="icon" href="/assets/mon-intervenant-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/base-layout.css">
   <link rel="stylesheet" href="/market-design.css">
@@ -23,8 +23,8 @@
   </header>
   <main class="wrap section admin-validation">
     <p class="eyebrow">Espace sécurisé</p>
-    <h1>Validation des professionnels</h1>
-    <p class="admin-validation-intro">Examinez les dossiers dont l’adresse e-mail a été confirmée. Seuls les comptes administrateurs autorisés peuvent consulter ou traiter ces informations.</p>
+    <h1>Administration</h1>
+    <p class="admin-validation-intro">Suivez l’activité du site et traitez les demandes des membres. Les décisions sont consignées dans le journal.</p>
 
     <section id="admin-gate" class="form-card admin-gate" hidden>
       <h2 id="admin-gate-title">Connexion administrateur</h2>
@@ -44,9 +44,20 @@
         <p id="admin-identity"></p>
         <div><button id="admin-refresh" class="button secondary small" type="button">Actualiser</button> <button id="admin-logout" class="button secondary small" type="button">Se déconnecter</button></div>
       </div>
+      <nav id="console-tabs" aria-label="Rubriques administratives"></nav>
+      <form id="console-tools" role="search" aria-label="Rechercher dans la rubrique"></form>
       <p id="admin-status" role="status" aria-live="polite"></p>
       <div id="pending-professionals" class="pending-professionals"></div>
+      <div id="console-pages" class="console-actions"></div>
     </section>
+    <dialog id="console-dialog" aria-labelledby="decision-title">
+      <form class="stack">
+        <h2 id="decision-title"></h2><p></p>
+        <label>Motif de la décision<textarea required minlength="10" maxlength="500" rows="4" placeholder="10 caractères minimum"></textarea></label>
+        <small></small><div role="status"></div>
+        <div class="console-actions"><button type="button" class="button secondary small">Annuler</button><button type="submit" class="button small">Confirmer</button></div>
+      </form>
+    </dialog>
   </main>
   <footer class="footer"><div class="wrap footer-inner"><a href="/">Accueil</a><a href="/confidentialite.html">Confidentialité</a></div></footer>
 </body>

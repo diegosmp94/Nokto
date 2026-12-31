@@ -433,6 +433,68 @@ async function jobAction(req, path, auth) {
   }
   fail(503, "Les paiements doivent être raccordés avant cette action.");
 }
+const consoleSections = new Map([
+  ["members", ["members", "id,email,name,city,kind,business_name,verified_at,suspended_at,professional_status,created_at", ["name","email","city","business_name"]]],
+  ["jobs", ["jobs", "id,title,category,city,description,status,created_at,owner_id,recipient_id", ["title","city","category"]]],
+  ["tickets", ["support_tickets", "id,email,category,reference,body,status,created_at", ["email","reference","body"]]],
+  ["reports", ["reports", "id,job_id,reason,created_at,resolved_at,jobs(title,status,description)", ["reason"]]],
+  ["reviews", ["reviews", "public_id,comment,rating,hidden,created_at", ["comment"]]],
+  ["audit", ["admin_audit", "id,action,admin_id,target_id,reason,created_at", ["action","target_id","reason"]]],
+]);
+
+async function adminList(section, url) {
+  if (section === "stats") return dataOrThrow(await db.rpc("mi_admin_stats"));
+  const config = consoleSections.get(section);
+  if (!config) fail(404, "Rubrique inconnue.");
+  const [table, columns, fields] = config;
+  const offset = Number(url.searchParams.get("offset") || 0);
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) fail(400, "Page invalide.");
+  const filter = url.searchParams.get("filter");
+  const term = text(url.searchParams.get("q"), 100);
+  let query = db.from(table).select(columns, { count: "exact" });
+  if (term) {
+    if (uuidPattern.test(term)) {
+      if (section === "audit") query = query.or("target_id.eq."+term+",admin_id.eq."+term);
+      else if (section === "reports") query = query.or("id.eq."+term+",job_id.eq."+term);
+      else query = query.eq(section === "reviews" ? "public_id" : "id", term);
+    } else {
+      const safe = term.replace(/[^\p{L}\p{N}@.+’' -]/gu, " ").trim();
+      if (!safe) fail(400, "Recherche invalide.");
+      query = query.or(fields.map(field => field+'.ilike."%'+safe+'%"').join(","));
+    }
+  }
+  if (section === "members") {
+    if (filter === "suspended") query = query.not("suspended_at","is",null);
+    if (filter === "unverified") query = query.is("verified_at",null);
+    if (["professionnel","particulier"].includes(filter)) query = query.eq("kind",filter);
+  }
+  if (section === "reports" && ["open","closed"].includes(filter)) {
+    query = filter === "open" ? query.is("resolved_at",null) : query.not("resolved_at","is",null);
+  }
+  if (["tickets","jobs"].includes(section) && ["open","closed","hidden","cancelled"].includes(filter)) query = query.eq("status",filter);
+  const result = await query.order("created_at",{ascending:false}).order(section === "reviews" ? "public_id" : "id").range(offset,offset+19);
+  const items = dataOrThrow(result);
+  if (items.length && section === "members") {
+    const admins = dataOrThrow(await db.from("admin_members").select("member_id").in("member_id",items.map(x=>x.id)));
+    for (const item of items) item.admin = admins.some(a=>a.member_id===item.id);
+  }
+  if (items.length && ["audit","jobs"].includes(section)) {
+    const key = section === "audit" ? "admin_id" : "owner_id";
+    const actors = dataOrThrow(await db.from("members").select("id,email").in("id",items.map(x=>x[key])));
+    for (const item of items) item.actor = actors.find(a=>a.id===item[key])?.email;
+  }
+  return { items, total: result.count };
+}
+
+async function moderate(auth, id, action, reason) {
+  if (!uuidPattern.test(id) || reason.length < 10) fail(400, "Indiquez un motif de dix caractères au minimum.");
+  const changed = dataOrThrow(await db.rpc("mi_admin_action", {
+    p_actor: auth.row.id, p_target: id, p_action: action, p_reason: reason,
+  }));
+  if (!changed) fail(409, "Action indisponible ou déjà traitée. Actualisez la liste et vérifiez le dossier.");
+  return { ok: true };
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin") || "";
   if (origin && !ALLOWED_ORIGINS.has(origin)) return jsonResponse(403, { error: "Origine refusée." }, "");
@@ -611,10 +673,8 @@ Deno.serve(async (req) => {
     }
     if (path === "/api/discovery/event" && req.method === "POST") {
       const input = await bodyJson(req), event = input.event;
-      if (!["search", "profile_view", "favorite_add"].includes(event)) fail(400, "Événement invalide.");
-      const day = new Date().toISOString().slice(0, 10);
-      const existing = dataOrThrow(await db.from("discovery_counts").select("count").eq("day", day).eq("event", event).maybeSingle());
-      dataOrThrow(await db.from("discovery_counts").upsert({ day, event, count: (existing?.count || 0) + 1 }, { onConflict: "day,event" }));
+      if (!["search", "profile_view", "favorite_add", "home_view"].includes(event)) fail(400, "Événement invalide.");
+      dataOrThrow(await db.rpc("mi_event", { p_event: event }));
       return jsonResponse(200, { ok: true }, origin);
     }
     if (path === "/api/payment-account" && req.method === "GET") return jsonResponse(200, { enabled: false, ready: false }, origin);
@@ -629,17 +689,30 @@ Deno.serve(async (req) => {
     }
     if (path === "/api/admin/providers/pending" && req.method === "GET") {
       await currentAdmin(req);
-      const items = dataOrThrow(await db.from("members")
-        .select("id,email,name,city,trades,created_at,verified_at,business_name,business_address,siret,professional_status")
+      const offset = Number(url.searchParams.get("offset") || 0);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) fail(400, "Page invalide.");
+      const result = await db.from("members")
+        .select("id,email,name,city,trades,created_at,verified_at,business_name,business_address,siret,professional_status", { count:"exact" })
         .eq("kind", "professionnel").eq("professional_status", "pending")
         .not("verified_at", "is", null).is("suspended_at", null)
-        .order("created_at", { ascending: true }).limit(100));
-      return jsonResponse(200, { items: items.map((item) => ({
+        .order("created_at", { ascending: true }).order("id").range(offset,offset+19);
+      const items = dataOrThrow(result);
+      return jsonResponse(200, { total: result.count, items: items.map((item) => ({
         id: item.id, email: item.email, name: item.name, city: item.city,
         trades: parseArray(item.trades), created_at: item.created_at,
         business_name: item.business_name, business_address: item.business_address,
         siret: item.siret, professional_status: item.professional_status,
       })) }, origin);
+    }
+    if (path.startsWith("/api/admin/console/")) {
+      const auth = await currentAdmin(req);
+      const section = path.slice("/api/admin/console/".length);
+      if (req.method === "GET") return jsonResponse(200, await adminList(section, url), origin);
+      if (req.method === "POST" && section === "action") {
+        const input = await bodyJson(req);
+        const result = await moderate(auth, text(input.id, 50), text(input.action, 32), text(input.reason, 500));
+        return jsonResponse(200, result, origin);
+      }
     }
     const adminDecision = path.match(/^\/api\/admin\/providers\/([0-9a-f-]+)\/decision$/i);
     if (adminDecision && req.method === "POST") {
@@ -649,22 +722,8 @@ Deno.serve(async (req) => {
       const reason = text(input.reason, 500);
       if (!["approved", "rejected"].includes(decision)) fail(400, "Décision invalide.");
       if (decision === "rejected" && reason.length < 10) fail(400, "Indiquez un motif de refus d’au moins 10 caractères.");
-      const provider = dataOrThrow(await db.from("members").select("id,email,name")
-        .eq("id", id).eq("kind", "professionnel").eq("professional_status", "pending")
-        .not("verified_at", "is", null).maybeSingle());
-      if (!provider) fail(409, "Ce dossier n’est plus en attente de validation.");
-      const updated = dataOrThrow(await db.from("members")
-        .update({ professional_status: decision }).eq("id", id).eq("professional_status", "pending")
-        .select("id").maybeSingle());
-      if (!updated) fail(409, "Un autre administrateur a déjà traité ce dossier.");
-      const action = decision === "approved" ? "approve-provider" : "reject-provider";
-      const auditReason = reason || "Dossier professionnel approuvé.";
-      dataOrThrow(await db.from("admin_audit").insert({
-        admin_id: auth.row.id, action, target_id: id, reason: auditReason,
-      }));
-      await notify(provider.id, decision === "approved"
-        ? "Votre dossier professionnel a été validé. Vous pouvez maintenant proposer vos services."
-        : "Votre dossier professionnel n’a pas été validé. Motif : " + reason);
+      await moderate(auth, id, decision === "approved" ? "approve-provider" : "reject-provider",
+        decision === "approved" ? "Dossier professionnel approuvé." : reason);
       return jsonResponse(200, { ok: true, status: decision }, origin);
     }
     if (/^\/api\/admin\//.test(path)) fail(404, "Ressource d’administration introuvable.");

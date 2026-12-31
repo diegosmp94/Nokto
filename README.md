@@ -9,9 +9,15 @@ Plateforme française de mise en relation autour des métiers de l’interventio
 - Un professionnel renseigne le représentant, la ville, l’entreprise, l’adresse professionnelle, le SIRET et les métiers proposés. Après confirmation de l’e-mail, son dossier attend l’approbation d’un administrateur.
 - Les données de SIRET et l’adresse professionnelle complète sont réservées à l’administration et ne sont pas renvoyées dans l’annuaire public.
 
-## Validation des professionnels
+## Administration V3.2
 
-La file sécurisée se trouve sur `/admin-professionnels.html`. Le serveur vérifie que le compte connecté figure dans `public.admin_members`. L’administrateur peut approuver ou refuser un dossier ; les décisions sont inscrites dans `admin_audit` et une notification est ajoutée au compte concerné.
+La console sécurisée se trouve sur `/admin-professionnels.html`. Le serveur vérifie que le compte connecté figure dans `public.admin_members`. L’administrateur peut approuver ou refuser un dossier ; les décisions sont inscrites dans `admin_audit` et une notification est ajoutée au compte concerné.
+
+Dans Mon espace, ouvrir Administration. L’adresse /admin.html redirige vers la console. Les dossiers professionnels attendent la confirmation de l’adresse et la présence de métiers avant validation. Une suspension bloque l’accès aux fonctions membres du site et retire le profil de l’annuaire. Elle ne supprime pas le compte et ne modifie pas les droits Supabase Auth. Les comptes administrateurs sont protégés.
+
+Les administrateurs peuvent masquer les demandes ouvertes et les avis, puis les restaurer. La résolution du signalement est distincte du masquage. Dans Assistance, le bouton de réponse ouvre le logiciel de messagerie. Envoyer la réponse depuis celui-ci, puis clôturer le ticket avec un motif interne. Ne jamais saisir de secret dans le journal. Les motifs de modération des demandes et de refus de dossier sont communiqués au membre.
+
+Les vues de l’accueil sont agrégées par jour UTC à partir de la V3.2, hors navigateurs indiquant Do Not Track ou Global Privacy Control. Ce compteur mesure des chargements et ne déduit aucune identité de visiteur.
 
 Pour donner les droits au premier administrateur, créer puis confirmer son compte, puis exécuter dans le SQL Editor Supabase en remplaçant l’adresse d’exemple :
 
@@ -31,7 +37,7 @@ ON CONFLICT (member_id) DO NOTHING;
 - Espaces membres, demandes réservées aux professionnels approuvés, devis à la prestation, messagerie, notifications et assistance.
 - Validation admin des dossiers professionnels.
 
-Les paiements Stripe, la commission facturée, la réservation, la facturation, les remboursements et le tableau de bord administratif complet ne sont pas activés. La base ne contient pas encore de comptes ni de demandes réelles.
+Les paiements Stripe, la commission facturée, la réservation, la facturation et les remboursements ne sont pas activés.
 
 ## Déploiement
 
@@ -42,7 +48,6 @@ Le navigateur utilise seulement la clé publique Supabase. La clé `service_role
 ## À préparer avant l’ouverture publique
 
 - Configurer un fournisseur SMTP de production pour la confirmation et la récupération des comptes.
-- Accorder les droits à un premier compte administrateur vérifié.
 - Compléter et faire valider l’identité légale de l’éditeur, les mentions et la politique de confidentialité.
 - Raccorder et configurer le paiement avant de présenter la sélection de devis comme une transaction finalisée.
 

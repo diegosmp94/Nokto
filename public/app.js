@@ -21,6 +21,7 @@ function discoveryEvent(event) {
   if(navigator.doNotTrack==='1' || navigator.globalPrivacyControl===true)return;
   remoteApi('/discovery/event','POST',{event}).catch(()=>{});
 }
+discoveryEvent('home_view');
 async function refreshFavorites() {
   favoriteIds=new Set();
   if(me?.verified)try {favoriteIds=new Set(await api('/favorites'));}catch{}
