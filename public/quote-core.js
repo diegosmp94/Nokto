@@ -55,5 +55,5 @@ export function calculateQuote(option,extras=[]) {
   const tax=Math.round((subtotal-discount)*option.taxBps/10000);
   const total=subtotal-discount+tax;
   if (!Number.isSafeInteger(total) || total<50 || total>MAX_CENTS) fail('Le total doit être compris entre 0,50 € et 999 999,99 €.');
-  return {lines,subtotal,discount,tax,total,fee:Math.round(total*0.1)};
+  return {lines,subtotal,discount,tax,total,fee:Math.round(total*0.2)};
 }

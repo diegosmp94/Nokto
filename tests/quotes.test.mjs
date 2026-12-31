@@ -14,7 +14,7 @@ test('calcul des formules, options, remise et taxe en centimes',()=>{
   assert.equal(calculateQuote(option).total,10800);
   assert.throws(()=>normalizeQuote([{label:'Standard',days:1,lines:[{label:'Travail',billingUnit:'jour',quantityMilli:1000,unitCents:1000}]}],()=>String(++id)));
   const selected=selectQuote({quote_data:JSON.stringify([option])},option.id,[option.lines[1].id]);
-  assert.equal(selected.total,12960);assert.equal(selected.fee,1296);
+  assert.equal(selected.total,12960);assert.equal(selected.fee,2592);
   for(const line of [{billingUnit:'heure',quantityMilli:1000},{billingUnit:'prestation',quantityMilli:1500}]) {
     assert.throws(()=>normalizeQuote([{label:'Standard',days:1,lines:[{label:'Travail',unitCents:1000,...line}]}],()=>String(++id)));
   }

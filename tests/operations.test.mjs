@@ -160,7 +160,7 @@ test('facturation, réservations, litiges et pilotage de bout en bout',async()=>
     assert.equal(pDocs.filter(d=>d.kind==='commission-credit').length,1);
     const metrics=await call('/admin/market?days=30',{cookie:admin.cookie});
     assert.equal(metrics.status,200);assert.equal(metrics.data.finance.gross,24000);
-    assert.equal(metrics.data.finance.refunds,6000);assert.equal(metrics.data.finance.feeRefunds,600);
+    assert.equal(metrics.data.finance.refunds,6000);assert.equal(metrics.data.finance.feeRefunds,1200);
     assert.equal(metrics.data.operations.upcomingBookings,1);
     assert.equal((await call('/admin/market',{cookie:owner.cookie})).status,403);
     const audit=(await call('/admin/list?section=audit',{cookie:admin.cookie})).data.items;

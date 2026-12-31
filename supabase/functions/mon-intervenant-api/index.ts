@@ -151,7 +151,7 @@ function calculateQuote(option, extras = []) {
   const tax = Math.round((subtotal - discount) * option.taxBps / 10_000);
   const total = subtotal - discount + tax;
   if (!Number.isSafeInteger(total) || total < 50 || total > MAX_CENTS) fail(400, "Le total doit être compris entre 0,50 € et 999 999,99 €.");
-  return { lines, subtotal, discount, tax, total, fee: Math.round(total * 0.1) };
+  return { lines, subtotal, discount, tax, total, fee: Math.round(total * 0.2) };
 }
 function normalizeQuote(input) {
   if (!Array.isArray(input) || !input.length || input.length > 5) fail(400, "Indiquez de 1 à 5 formules.");
@@ -563,7 +563,7 @@ Deno.serve(async (req) => {
   const path = apiPath(url.pathname);
   try {
     if (path === "/api/legal" && req.method === "GET") return jsonResponse(200, { configured: legalConfigured }, origin);
-    if (path === "/api/settings" && req.method === "GET") return jsonResponse(200, { allowIndividuals: true, requireApproval: true, paymentsEnabled: false, commissionPercent: 10 }, origin);
+    if (path === "/api/settings" && req.method === "GET") return jsonResponse(200, { allowIndividuals: true, requireApproval: true, paymentsEnabled: false, commissionPercent: 20 }, origin);
     if (path === "/api/categories" && req.method === "GET") return jsonResponse(200, await categoryList(), origin);
     if (path === "/api/me" && req.method === "GET") {
       const auth = await currentMember(req, false, false);

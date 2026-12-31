@@ -274,7 +274,7 @@ export async function createApp({ publicDir = resolve('public'), dbPath = resolv
         }
         if (req.method === 'GET' && path === '/api/legal') return send(200, { configured: Boolean(business), ...(business || {}) });
         if (req.method === 'GET' && path === '/api/categories') return send(200, activeCategories());
-        if (req.method === 'GET' && path === '/api/settings') return send(200, { allowIndividuals, requireApproval, paymentsEnabled:payments.enabled, commissionPercent:10 });
+        if (req.method === 'GET' && path === '/api/settings') return send(200, { allowIndividuals, requireApproval, paymentsEnabled:payments.enabled, commissionPercent:20 });
         if (req.method === 'POST' && path === '/api/support') {
           throttle(req, 'support', 10);
           const input = await readJson(req), email = text(input.email, 254).toLowerCase();

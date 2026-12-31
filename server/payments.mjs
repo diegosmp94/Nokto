@@ -95,7 +95,7 @@ export function createPayments({ db, origin, notify, onPayment=()=>{}, onRefundE
     if (one('SELECT status FROM jobs WHERE id=?', job.id)?.status !== 'assigned') throw error(409, 'Cette demande n’est plus attribuée.');
     const amount = job.selected_price_cents ?? offer.price_cents;
     if (!Number.isSafeInteger(amount) || amount<50 || amount>99999999) throw error(400,'Montant sélectionné invalide.');
-    const fee = Math.round(amount * 0.10);
+    const fee = Math.round(amount * 0.20);
     run('INSERT OR IGNORE INTO payment_orders (id,job_id,owner_id,provider_id,stripe_account,amount,fee,status) VALUES (?,?,?,?,?,?,?,?)',
       randomUUID(), job.id, member.id, offer.member_id, account.stripe_account, amount, fee, 'pending');
     let order = one('SELECT * FROM payment_orders WHERE job_id=?', job.id);

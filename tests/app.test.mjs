@@ -107,7 +107,7 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     assert.equal((await post('/jobs/' + jobId + '/review', {rating:5,comment:'Trop tôt'}, owner)).status, 400);
     assert.equal((await post('/jobs/' + jobId + '/checkout', {}, outsider)).status, 404);
     assert.equal((await post('/jobs/' + jobId + '/checkout', {}, owner)).status, 200);
-    assert.equal(checkoutFields.get('payment_intent_data[application_fee_amount]'), '1000');
+    assert.equal(checkoutFields.get('payment_intent_data[application_fee_amount]'), '2000');
     assert.equal(checkoutFields.get('line_items[0][price_data][unit_amount]'), '10000');
     const event = JSON.stringify({ id:'evt_test', type:'checkout.session.completed', data:{ object:{
       id:'cs_test123', client_reference_id:checkoutFields.get('client_reference_id'), payment_status:'paid',
@@ -172,7 +172,7 @@ test('comptes, recherche, demandes et confidentialité', async () => {
     assert.equal((await call('/offers/'+structured.data.id+'/quote',{cookie:outsider.cookie})).status,404);
     assert.equal((await post('/jobs/'+budgeted.data.id+'/checkout',{},owner)).status,200);
     assert.equal(checkoutFields.get('line_items[0][price_data][unit_amount]'),'12960');
-    assert.equal(checkoutFields.get('payment_intent_data[application_fee_amount]'),'1296');
+    assert.equal(checkoutFields.get('payment_intent_data[application_fee_amount]'),'2592');
     assert.equal((await post('/support', { email:'client@example.org', category:'donnees', body:'Je souhaite exercer mon droit d’accès.' })).status, 201);
     assert.equal((await post('/forgot', { email:'Client@example.org' })).status, 200);
     const reset = mail.at(-1).body.match(/#reset=([a-f0-9]{64})/)[1];

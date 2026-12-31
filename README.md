@@ -52,3 +52,11 @@ Le navigateur utilise seulement la clé publique Supabase. La clé `service_role
 - Raccorder et configurer le paiement avant de présenter la sélection de devis comme une transaction finalisée.
 
 Voir [`supabase/README.md`](supabase/README.md) et [`docs/validation-juridique.md`](docs/validation-juridique.md) pour les détails opérationnels et les éléments juridiques à compléter.
+
+## V5 — Commission sur les interventions réalisées
+
+Mon Intervenant retient **20 % pour chaque intervention réalisée**. Une demande, un devis accepté ou une intervention annulée ne suffit pas à rendre la commission due.
+
+Le simulateur reprend le total TTC du devis après remise et options retenues, avec arrondi au centime. Sur 100 € TTC, la plateforme reçoit 20 € et le prestataire 80 € avant ses charges. Cette base de calcul reste à confirmer avant activation.
+
+Les paiements restent désactivés. Avant mise en service, il faudra conditionner la perception effective à la réalisation de l’intervention et vérifier le traitement des annulations et remboursements.

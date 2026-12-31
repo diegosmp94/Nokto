@@ -193,7 +193,9 @@ export function createPriceSimulator(onApply=null) {
       out.replaceChildren(el('strong','Total estimé · '+euro(r.total)),el('p','Coûts internes · '+euro(cost)),
         el('p','Prix avant remise · '+euro(sale)+' · Remise · '+euro(r.discount)),
         el('p','TVA · '+euro(r.tax)),
-        el('p','Reste après coûts, avant autres charges · '+euro(r.total-r.tax-cost)));
+        el('p','Commission prévue si intervention réalisée (20 %) · '+euro(r.fee)),
+        el('p','Part prestataire avant charges · '+euro(r.total-r.fee)),
+        el('p','Reste estimé après commission, TVA et coûts · '+euro(r.total-r.fee-r.tax-cost)));
     } catch(e) { estimate=null; if(apply)apply.disabled=true; out.replaceChildren(el('p',e.message)); }
   }
   root.append(el('p','Simulation locale. Les coûts internes et la majoration restent dans ce navigateur.','fine'),grid,out);
