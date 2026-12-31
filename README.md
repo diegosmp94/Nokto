@@ -55,8 +55,12 @@ Voir [`supabase/README.md`](supabase/README.md) et [`docs/validation-juridique.m
 
 ## V5 — Commission sur les interventions réalisées
 
-Mon Intervenant retient **20 % pour chaque intervention réalisée**. Une demande, un devis accepté ou une intervention annulée ne suffit pas à rendre la commission due.
+Le client règle le total à la facturation du devis. La répartition définitive dépend de l’issue de l’intervention.
+
+- **Intervention réalisée à la date initiale ou après report** — Mon Intervenant reçoit 20 % du total et le prestataire 80 %. Un report accepté par les deux parties conserve le paiement initial, sans nouvelle facturation ni pénalité. La répartition s’applique une seule fois, une fois la prestation réalisée.
+- **Prestataire indisponible** — Les deux parties cherchent une nouvelle date. Si elles ne trouvent aucun accord, le client reçoit un remboursement intégral.
+- **Annulation définitive par le client moins de 24 h avant le rendez-vous** — Mon Intervenant reçoit 75 % du total et le prestataire 25 %. Cette règle ne s’applique pas à un report accepté.
 
 Le simulateur reprend le total TTC du devis après remise et options retenues, avec arrondi au centime. Sur 100 € TTC, la plateforme reçoit 20 € et le prestataire 80 € avant ses charges. Cette base de calcul reste à confirmer avant activation.
 
-Les paiements restent désactivés. Avant mise en service, il faudra conditionner la perception effective à la réalisation de l’intervention et vérifier le traitement des annulations et remboursements.
+Les paiements restent désactivés. Avant mise en service, il faudra intégrer et valider juridiquement les règles de répartition, de report, d’annulation et de remboursement.
