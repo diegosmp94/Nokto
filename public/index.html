@@ -17,6 +17,7 @@
   <script src="/trade-rail.js" defer></script>
 <link rel="stylesheet" href="/mobile.css">
   <script src="/mobile-ui.js" defer></script>
+  <script type="module" src="/session-sync.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
@@ -128,9 +129,9 @@
       <div class="section-heading"><div><p class="eyebrow">Espace membre</p><h2>Mon tableau de bord</h2></div>
       <div class="actions"><a class="button small" href="/espace.html">Ouvrir mon espace</a><button id="profile-button" class="button secondary small">Modifier mon profil</button><button id="logout" class="button secondary small">Déconnexion</button></div></div>
       <div class="member-stats" aria-label="Résumé de mon activité">
-        <div><strong id="count-jobs">0</strong><span>Mes demandes</span></div>
-        <div><strong id="count-incoming">0</strong><span>Demandes reçues</span></div>
-        <div><strong id="count-offers">0</strong><span>Devis et échanges</span></div>
+        <div><strong id="count-jobs">…</strong><span>Mes demandes</span></div>
+        <div><strong id="count-incoming">…</strong><span>Demandes reçues</span></div>
+        <div><strong id="count-offers">…</strong><span>Devis et échanges</span></div>
       </div>
       <button id="notifications-button" class="button secondary small">Notifications</button>
       <p id="dashboard-status" role="status"></p>

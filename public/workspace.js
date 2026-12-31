@@ -191,12 +191,12 @@ function render() {
     panel.append(el('h2',member.name),el('p',member.city + ' · ' + member.kind,'ws-muted'),
       el('p','Métiers : ' + (member.trades.join(', ') || 'Aucun métier renseigné'),'ws-muted'));
     const actions=el('div','','ws-actions'); actions.append(link('Modifier mon profil','profile',{},true),
-      link('Notifications' + (notifications?' ('+notifications+')':''),'notifications'),
+      link('Notifications' + (notifications === null ? ' (indisponibles)' : notifications?' ('+notifications+')':''),'notifications'),
       link('Déconnexion','logout'));
     panel.append(actions); root.append(panel);
   }
   if (page!=='profile') {
-    const foot=el('div','','ws-section-head'); foot.append(link('Notifications' + (notifications?' ('+notifications+')':''),'notifications')); root.append(foot);
+    const foot=el('div','','ws-section-head'); foot.append(link('Notifications' + (notifications === null ? ' (indisponibles)' : notifications?' ('+notifications+')':''),'notifications')); root.append(foot);
   }
 }
 function providerNotice(root) {
@@ -215,15 +215,20 @@ $('#ws-close').addEventListener('click',() => $('#ws-dialog').close());
 async function refresh() {
   const m=await api('/me');
   member=m.member;
-  if (!member?.verified || member.termsAccepted===false) throw new Error('Connexion requise.');
-  const [d,w,n]=await Promise.all([api('/dashboard'),api('/workspace'),api('/notifications')]);
-  dashboard=d; workspace=w; notifications=n.unread || 0;
+  if (!member?.verified || member.termsAccepted===false) throw Object.assign(new Error('Connexion requise.'), {status:401});
+  api('/admin/session').then(access => { $('#ws-admin').hidden = !access.admin; }).catch(() => { $('#ws-admin').hidden = true; });
+  const [d,w,n]=await Promise.all([api('/dashboard'),api('/workspace'),api('/notifications').catch(() => ({unread:null}))]);
+  dashboard=d; workspace=w; notifications=n.unread ?? null;
 }
 (async () => {
   try {
     await refresh(); loaded=true; readHash(); render(); $('#ws-status').hidden=true; $('#ws-page').hidden=false;
   } catch (e) {
     $('#ws-status').replaceChildren(document.createTextNode(e.message + ' '));
+    if (e.status !== 401) {
+      $('#ws-status').append(action('Réessayer', () => location.reload(), true));
+      return;
+    }
     const a=el('a','Se connecter sur Mon intervenant','ws-primary'), space=location.hash.startsWith('#provider/')?'provider':'client';
     a.href='/?action=signin&space=' + space; $('#ws-status').append(a);
   }

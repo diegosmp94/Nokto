@@ -13,6 +13,7 @@
   <script src="/workspace.js" type="module"></script>
 <link rel="stylesheet" href="/mobile.css">
   <script src="/mobile-ui.js" defer></script>
+  <script type="module" src="/session-sync.js"></script>
 </head>
 <body>
   <div class="ws-shell">
@@ -24,6 +25,7 @@
         <button data-role="provider" aria-pressed="false">Prestataire</button>
       </div>
       <nav id="ws-nav" aria-label="Navigation de l’espace"></nav>
+      <a id="ws-admin" class="ws-primary" href="/admin-professionnels.html" hidden>Administration</a>
       <div class="ws-person"><span id="ws-avatar" class="ws-avatar">N</span><div><strong id="ws-name">Mon compte</strong><small id="ws-city"></small></div></div>
     </aside>
     <div class="ws-main">

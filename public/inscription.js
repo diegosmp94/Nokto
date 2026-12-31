@@ -45,8 +45,8 @@ function showCreatedAccount(email) {
   heading.textContent = 'Vérifiez votre boîte e-mail';
   const message = document.createElement('p');
   message.textContent = kind === 'professionnel'
-    ? `Un lien de confirmation a été envoyé à ${email}. Après confirmation, votre dossier restera en attente de vérification par un administrateur. Vous ne pourrez proposer vos services qu’après approbation.`
-    : `Un lien de confirmation a été envoyé à ${email}. Ouvrez-le pour activer votre compte particulier.`;
+    ? `Si cette adresse est nouvelle, un lien de confirmation sera envoyé à ${email}. Après confirmation, votre dossier restera en attente de vérification par un administrateur. Vous ne pourrez proposer vos services qu’après approbation.`
+    : `Si cette adresse est nouvelle, un lien de confirmation sera envoyé à ${email}. Ouvrez-le pour activer votre compte particulier.`;
   const resend = document.createElement('button');
   resend.type = 'button'; resend.className = 'button secondary small'; resend.textContent = 'Renvoyer le lien';
   resend.addEventListener('click', async () => {
@@ -58,7 +58,10 @@ function showCreatedAccount(email) {
       showStatus(error.message || 'Le lien n’a pas pu être envoyé.', 'error');
     } finally { resend.disabled = false; }
   });
-  panel.append(heading, message, resend, status);
+  const signin = document.createElement('a');
+  signin.href = '/?action=signin';
+  signin.textContent = 'Déjà inscrit ? Se connecter';
+  panel.append(heading, message, resend, signin, status);
   form.replaceChildren(panel);
 }
 

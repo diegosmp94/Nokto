@@ -5,7 +5,7 @@ const purpose = params.get('mode');
 const code = params.get('code');
 const fragment = new URLSearchParams(location.hash.slice(1));
 const failed = params.has('error') || fragment.has('error') || params.has('error_code') || fragment.has('error_code');
-history.replaceState(null, '', location.pathname);
+history.replaceState(null, '', location.pathname + (['forgot','resend'].includes(purpose) ? '?mode=' + purpose : ''));
 const container = document.querySelector('#account-action');
 const status = document.querySelector('#account-status');
 
@@ -24,7 +24,7 @@ function showPasswordForm(email, auth = supabase.auth) {
   password.type = 'password'; password.required = true; password.minLength = 12; password.maxLength = 128; password.autocomplete = 'new-password';
   const confirmation = document.createElement('input');
   confirmation.type = 'password'; confirmation.required = true; confirmation.minLength = 12; confirmation.maxLength = 128; confirmation.autocomplete = 'new-password';
-  for (const [labelText, input] of [['Nouveau mot de passe', password], ['Confirmer le mot de passe', confirmation]]) {
+  for (const [labelText, input] of [['Nouveau mot de passe (12 caractères minimum)', password], ['Confirmer le mot de passe', confirmation]]) {
     const label = document.createElement('label'); label.textContent = labelText; label.append(input); form.append(label);
   }
   const button = document.createElement('button'); button.className = 'button'; button.type = 'submit'; button.textContent = 'Enregistrer le mot de passe';
@@ -33,13 +33,27 @@ function showPasswordForm(email, auth = supabase.auth) {
     event.preventDefault();
     if (password.value !== confirmation.value) { status.textContent = 'Les mots de passe ne correspondent pas.'; return; }
     button.disabled = true; status.textContent = '';
-    const { error } = await auth.updateUser({ password: password.value });
-    if (error) { status.textContent = 'Le mot de passe n’a pas pu être modifié. Demandez un nouveau lien.'; button.disabled = false; return; }
+    try {
+      const { error } = await auth.updateUser({ password: password.value });
+      if (error) {
+        if (error.status === 401 || error.code === 'session_not_found') {
+          requestNewLink('Cette session a expiré.');
+        } else {
+          status.textContent = error.code === 'same_password' ? 'Choisissez un mot de passe différent du précédent.'
+            : error.code === 'weak_password' ? 'Choisissez un mot de passe plus robuste.'
+            : 'Modification impossible. Vérifiez votre connexion et réessayez.';
+        }
+        return;
+      }
+    } catch {
+      status.textContent = 'Connexion interrompue. Réessayez.';
+      return;
+    } finally { button.disabled = false; }
     container.replaceChildren(); status.textContent = 'Votre mot de passe a été modifié. Vous pouvez vous connecter.';
   });
 }
 
-function requestNewLink(message) {
+function requestNewLink(message, resend = false) {
   const form = document.createElement('form');
   form.className = 'stack';
   const label = document.createElement('label');
@@ -60,8 +74,8 @@ function requestNewLink(message) {
     submit.disabled = true;
     status.textContent = 'Envoi en cours…';
     try {
-      await api('/forgot', 'POST', { email: email.value.trim() });
-      container.textContent = 'Si un compte existe à cette adresse, vous recevrez un e-mail. Ouvrez uniquement le dernier lien reçu.';
+      await api(resend ? '/resend-verification' : '/forgot', 'POST', { email: email.value.trim() });
+      container.textContent = resend ? 'Si cette adresse attend une confirmation, vous recevrez un nouveau lien.' : 'Si un compte existe à cette adresse, vous recevrez un e-mail. Ouvrez uniquement le dernier lien reçu.';
       status.textContent = '';
     } catch (error) {
       status.textContent = error.message;
@@ -71,6 +85,10 @@ function requestNewLink(message) {
 }
 
 async function initialize() {
+  if (purpose === 'resend') {
+    requestNewLink('Recevez un nouveau lien de confirmation pour votre inscription.', true);
+    return;
+  }
   if (purpose === 'forgot') {
     requestNewLink('Recevez un lien pour choisir un nouveau mot de passe.');
     return;
@@ -80,6 +98,13 @@ async function initialize() {
     return;
   }
   if (purpose === 'verify' && (failed || !code)) {
+    const next = document.querySelector('#account-next');
+    if (failed && next?.parentElement) {
+      const resend = document.createElement('a');
+      resend.href = '/compte.html?mode=resend';
+      resend.textContent = 'Renvoyer le lien de confirmation';
+      next.after(document.createElement('br'), resend);
+    }
     container.textContent = failed
       ? 'Ce lien est invalide ou a déjà été utilisé. Essayez de vous connecter avant de demander un nouveau lien.'
       : 'Connectez-vous avec votre adresse e-mail et votre mot de passe pour accéder à votre espace.';

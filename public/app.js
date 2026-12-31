@@ -9,8 +9,8 @@ const modal = $('#modal');
 const content = $('#modal-content');
 const status = $('#modal-status');
 let me = null;
+let signingIn = false;
 let categories = [];
-let legalConfigured = false;
 let settings = {};
 let afterLogin = null;
 let providerOffset = 0;
@@ -144,7 +144,7 @@ function needLogin(action) {
   if (me?.verified) { action(); return; }
   if (me) { verificationPrompt(); return; }
   afterLogin = action;
-  auth(false);
+  auth();
 }
 function termsPrompt(next = () => dashboard()) {
   openModal('Conditions d’utilisation', formWith([
@@ -171,22 +171,16 @@ function forgotPassword() {
     openModal('Demande enregistrée', el('p', {}, 'Si cette adresse est associée à un compte, un lien de réinitialisation lui sera envoyé.'));
   }));
 }
-function auth(register) {
-  if (register) { location.assign('/inscription.html'); return; }
-  const fields = register ? [
-    field('Nom affiché', 'name', { required:true, minlength:2, maxlength:60, autocomplete:'nickname' }),
-    field('Ville', 'city', { required:true, minlength:2, maxlength:80, autocomplete:'address-level2' })
-  ] : [];
-  fields.push(field('Adresse e-mail', 'email', { type:'email', required:true, autocomplete:'email', maxlength:254 }));
-  fields.push(field('Mot de passe', 'password', { type:'password', required:true, minlength:12, maxlength:128, autocomplete:register ? 'new-password' : 'current-password' }));
-  if (register) {
-    fields.push(...identityFields(), tradeField());
-    if (legalConfigured) fields.push(el('label', { class:'check-field' },
-      el('input', { type:'checkbox', name:'termsAccepted', required:true }),
-      'J’accepte les ', el('a', { href:'/plateforme.html', target:'_blank', rel:'noopener' }, 'conditions de Mon intervenant'), '.'));
-  }
-  const form = formWith(fields, register ? 'Créer mon compte' : 'Se connecter', async (data, node) => {
-    const result = await api(register ? '/register' : '/login', 'POST', register ? profileData(data, node) : data);
+function auth() {
+  const form = formWith([
+    field('Adresse e-mail', 'email', { type:'email', required:true, maxlength:254, autocomplete:'email' }),
+    field('Mot de passe', 'password', { type:'password', required:true, maxlength:128, autocomplete:'current-password' })
+  ], 'Se connecter', async data => {
+    signingIn = true;
+    let result;
+    try {
+      result = await api('/login', 'POST', data);
+    } finally { signingIn = false; }
     me = result.member; updateAccount();
     const next = afterLogin; afterLogin = null;
     modal.close();
@@ -194,10 +188,11 @@ function auth(register) {
     if (me.termsAccepted === false) { termsPrompt(next || (() => dashboard())); return; }
     if (next) next(); else location.assign('/espace.html');
   });
-  openModal(register ? 'Créer un compte' : 'Se connecter', form,
-    el('p', { class:'switch' }, register ? 'Déjà membre ? ' : 'Nouveau sur Mon intervenant ? ',
-      btn(register ? 'Se connecter' : 'Créer un compte', () => auth(!register), true)),
-    ...(!register ? [btn('Mot de passe oublié', forgotPassword, true)] : []),
+  openModal('Se connecter', form,
+    el('p', { class:'switch' }, 'Nouveau sur Mon intervenant ? ',
+      el('a', { href:'/inscription.html' }, 'Créer un compte')),
+    btn('Mot de passe oublié', forgotPassword, true),
+    el('a', { href:'/compte.html?mode=resend' }, 'Renvoyer le lien de confirmation'),
     el('p', { class:'fine' }, 'Votre adresse e-mail reste privée. Consultez la ', el('a', { href:'/confidentialite.html' }, 'politique de confidentialité'), '.'));
 }
 function postJob(category = '', provider = null) {
@@ -445,7 +440,9 @@ async function dashboard(scroll = true) {
   if (!me.verified) { verificationPrompt(); return; }
   if (me.termsAccepted === false) { termsPrompt(); return; }
   try {
+    const account = me;
     const data = await api('/dashboard');
+    if (account !== me) return;
     $('#dashboard-status').textContent = '';
     $('#count-jobs').textContent = data.jobs.length;
     $('#count-incoming').textContent = data.incoming.length;
@@ -519,7 +516,7 @@ modal.addEventListener('cancel', () => { afterLogin = null; });
 $('#account-button').addEventListener('click', () => {
   if ($('#account-button').dataset.retry) { location.reload(); return; }
   if (me?.verified && me.termsAccepted !== false) location.assign('/espace.html');
-  else if (me) dashboard(); else auth(false);
+  else if (me) dashboard(); else auth();
 });
 $('#verify-button').addEventListener('click', () => me?.verified ? termsPrompt() : verificationPrompt());
 $('#notifications-button').addEventListener('click', async () => {
@@ -570,7 +567,7 @@ function restoreProviderSearch() {
 window.addEventListener('popstate', restoreProviderSearch);
 $('#profile-button').addEventListener('click', editProfile);
 $('#logout').addEventListener('click', async () => {
-  try { await api('/logout', 'POST', {}); me = null; updateAccount(); window.scrollTo({ top:0, behavior:'smooth' }); }
+  try { await api('/logout', 'POST', {}); location.replace('/'); }
   catch (error) { $('#dashboard-status').textContent = error.message; }
 });
 $('#menu-toggle').addEventListener('click', () => {
@@ -598,19 +595,23 @@ async function restoreAccount() {
   updateAccount();
 }
 
-// Safari can restore the homepage from memory after a login or logout.
-window.addEventListener('pageshow', event => {
-  if (event.persisted) restoreAccount().catch(error => { $('#list-status').textContent = error.message; });
+window.addEventListener('member-session-ready', () => {
+  if (!signingIn && !me) location.replace('/');
 });
 
 (async () => {
   try {
-    const [cats, legal, options] = await Promise.all([api('/categories'), api('/legal'), api('/settings'), restoreAccount()]);
-    categories = cats; legalConfigured = legal.configured; settings = options;
-    renderCategories(); updateAccount(); restoreProviderSearch(); await Promise.all([loadJobs(), updateNotifications()]);
+    const [cats, options] = await Promise.all([
+      api('/categories').catch(() => []),
+      api('/settings').catch(() => ({ requireApproval:true })), restoreAccount()
+    ]);
+    categories = cats; settings = options;
+    renderCategories(); updateAccount(); restoreProviderSearch();
+    loadJobs(); updateNotifications();
+    if (me?.verified && me.termsAccepted !== false && new URLSearchParams(location.search).get('action') !== 'activity') dashboard(false);
     const params=new URLSearchParams(location.search), intent=params.get('action'), id=params.get('id');
     const space=params.get('space');
-    if (intent !== 'signin' && ['client','provider'].includes(space)) {
+    if (me && intent !== 'signin' && ['client','provider'].includes(space)) {
       $('#workspace-return').hidden=false;
       $('#workspace-return-link').href='/espace.html#' + space + '/home';
     }
@@ -619,7 +620,7 @@ window.addEventListener('pageshow', event => {
       const destination='/espace.html' + (['client','provider'].includes(space) ? '#' + space + '/home' : '');
       if (me?.verified && me.termsAccepted !== false) location.replace(destination);
       else if (me) dashboard();
-      else { afterLogin=() => location.assign(destination); auth(false); }
+      else { afterLogin=() => location.assign(destination); auth(); }
     }
     else if (intent === 'publish') needLogin(() => postJob());
     else if (intent === 'job' && validId) needLogin(() => showJob(id));

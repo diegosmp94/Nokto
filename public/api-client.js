@@ -31,6 +31,14 @@ function memberWithoutSession(user) {
   };
 }
 
+function authFailure(error, fallback) {
+  if (error.status === 429 || error.code?.startsWith('over_')) return new Error('Trop de demandes. Patientez avant de réessayer et vérifiez vos courriers indésirables.');
+  if (error.status >= 500 || error.status === 0 || error.name === 'AuthRetryableFetchError') return new Error('Service momentanément indisponible. Vérifiez votre connexion puis réessayez.');
+  if (error.code === 'weak_password') return new Error('Choisissez un mot de passe plus robuste, avec au moins 12 caractères.');
+  if (error.code === 'email_address_invalid') return new Error('Vérifiez le format de votre adresse e-mail.');
+  return new Error(fallback);
+}
+
 async function authenticatedMember() {
   const response = await request('/me');
   return response.member;
@@ -46,10 +54,10 @@ async function request(path, method = 'GET', body) {
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: 'omit'
-  });
+  }).catch(() => { throw new Error('Connexion au service impossible. Vérifiez votre réseau puis réessayez.'); });
   let result = {};
   try { result = await response.json(); } catch { /* handled as a generic API error */ }
-  if (!response.ok) throw new Error(result.error || 'Une erreur est survenue.');
+  if (!response.ok) throw Object.assign(new Error(result.error || 'Le service est momentanément indisponible.'), { status: response.status });
   return result;
 }
 
@@ -75,7 +83,7 @@ export async function api(path, method = 'GET', body) {
       if (/already registered|already exists/i.test(error.message)) {
         throw new Error('Un compte existe déjà avec cette adresse. Connectez-vous ou demandez un nouveau lien de vérification.');
       }
-      throw new Error(error.message || 'Création du compte impossible.');
+      throw authFailure(error, 'Création du compte impossible. Vérifiez les informations saisies ou essayez de vous connecter.');
     }
     const member = data.session ? await authenticatedMember() : memberWithoutSession(data.user);
     return { member };
@@ -83,8 +91,8 @@ export async function api(path, method = 'GET', body) {
   if (route === '/login' && method === 'POST') {
     const { error } = await supabase.auth.signInWithPassword({ email: body?.email, password: body?.password });
     if (error) {
-      if (/email not confirmed/i.test(error.message)) throw new Error('Vérifiez votre adresse e-mail avant de vous connecter.');
-      throw new Error('Adresse e-mail ou mot de passe incorrect.');
+      if (error.code === 'email_not_confirmed' || /email not confirmed/i.test(error.message)) throw new Error('Vérifiez votre adresse e-mail avant de vous connecter.');
+      throw authFailure(error, error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message) ? 'Adresse e-mail ou mot de passe incorrect.' : 'Connexion impossible. Réessayez dans quelques instants.');
     }
     return { member: await authenticatedMember() };
   }
@@ -97,8 +105,7 @@ export async function api(path, method = 'GET', body) {
     const email = String(body?.email || '').trim();
     if (email) {
       const { error } = await recoveryAuth().resetPasswordForEmail(email, { redirectTo: accountRedirect('recovery') });
-      if (error?.status === 429) throw new Error('Trop de demandes. Patientez avant de réessayer et vérifiez vos courriers indésirables.');
-      if (error) throw new Error('La demande n’a pas pu être envoyée. Réessayez plus tard.');
+      if (error) throw authFailure(error, 'La demande n’a pas pu être envoyée. Réessayez plus tard.');
     }
     return { ok: true };
   }
@@ -110,7 +117,7 @@ export async function api(path, method = 'GET', body) {
         email,
         options: { emailRedirectTo: accountRedirect('verify') }
       });
-      if (error) throw new Error('Le nouveau lien n’a pas pu être envoyé. Réessayez plus tard.');
+      if (error) throw authFailure(error, 'Le nouveau lien n’a pas pu être envoyé. Réessayez plus tard.');
     }
     return { ok: true };
   }

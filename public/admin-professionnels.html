@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/admin-validation.css">
   <link rel="stylesheet" href="/mobile.css">
   <script type="module" src="/admin-validation.js"></script>
+  <script type="module" src="/session-sync.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -32,6 +33,7 @@
         <label id="admin-email-label" class="field"><span>Adresse e-mail</span><input name="email" type="email" required maxlength="254" autocomplete="username"></label>
         <label id="admin-password-label" class="field"><span>Mot de passe</span><input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
         <button id="admin-login" class="button" type="submit">Se connecter</button>
+        <a href="/compte.html?mode=forgot">Mot de passe oublié</a>
       </form>
       <button id="admin-switch" class="button secondary small" type="button" hidden>Se déconnecter pour changer de compte</button>
       <p id="admin-gate-status" role="status" aria-live="polite"></p>
